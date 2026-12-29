@@ -1,1 +1,47 @@
-Test
+# Pile On!
+
+An online card game for 2 to 8 players on a 3D table, with AI players when nobody else is around. It runs entirely on Cloudflare.
+
+## Rules
+
+- Everyone gets 7 cards. Match the top card by suit, number or symbol, or play a wild. First to empty their hand wins.
+- **Stacking:** any +2 or +4 can go on any other +2 or +4. The total carries to the next player, and whoever can't (or won't) add to it takes the lot and misses their turn.
+- If you draw a card you can use, you may play it straight away or keep it.
+- Going down to one card? Press **Last card!** If you forget, anyone can catch you for 2 cards until the next player moves.
+- Turns last 45 seconds, then the game draws for you.
+
+## AI players
+
+| Level | How it plays |
+| --- | --- |
+| Easy | Plays any card that fits, sometimes draws for no reason, often forgets to call its last card |
+| Medium | Sensible, saves its wilds, makes the odd mistake |
+| Hard | Plays the round out in its head hundreds of times before every move |
+
+None of them can see other hands.
+
+## Put it online
+
+```sh
+npm install
+npx wrangler login
+npm run deploy
+```
+
+This prints your game's address. The free Cloudflare plan is enough to start with.
+
+To deploy on every push instead, open **Workers & Pages** in the Cloudflare dashboard, create a Worker from this GitHub repository, name it `pile-on`, and use `npx wrangler deploy` as the deploy command.
+
+## Work on it
+
+```sh
+npm run dev     # play locally at http://localhost:8787
+npm test
+npm run vendor  # refresh public/vendor after upgrading three or the fonts
+```
+
+- `src/game.js`: the rules
+- `src/bot.js`: the AI players
+- `src/worker.js`: rooms and connections, one Durable Object per room
+- `public/js/table.js`: the 3D table
+- `public/js/cards.js`: the card artwork

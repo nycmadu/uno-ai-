@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pile On!</title>
+<meta name="description" content="A stacking card game to play online with friends.">
+<meta name="theme-color" content="#0b0807">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='8' y='8' width='84' height='84' rx='18' fill='%2316243f'/%3E%3Cpath transform='translate(22 20) scale(.57)' fill='%23e6c884' d='M53 3C58 26 85 38 85 64C85 84 70 97 50 97C30 97 15 84 15 64C15 48 26 40 31 25C38 32 41 38 42 45C49 34 53 20 53 3Z'/%3E%3C/svg%3E">
+<link rel="preload" href="/vendor/dm-serif-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
+<script type="module" src="/js/main.js"></script>
+</head>
+<body>
+<canvas id="table"></canvas>
+
+<header id="bar" hidden>
+  <button id="invite" type="button" title="Copy invite link"></button>
+  <span class="spacer"></span>
+  <button id="mute" type="button"></button>
+  <button id="leave" type="button">Leave</button>
+</header>
+
+<div id="seats"></div>
+<div id="stack" hidden></div>
+
+<section id="hud" hidden>
+  <p id="status" role="status"></p>
+  <div id="timer"><i></i></div>
+  <div class="actions">
+    <button id="draw" type="button"></button>
+    <button id="pass" type="button">Keep it</button>
+    <button id="call" type="button">Last card!</button>
+  </div>
+</section>
+
+<!-- The hand as real buttons, for keyboards and screen readers. -->
+<div id="hand-buttons" class="sr-only" role="group" aria-label="Your cards"></div>
+
+<main id="home" class="panel">
+  <h1>Pile On!</h1>
+  <form id="home-form">
+    <label for="name">Your name</label>
+    <input id="name" maxlength="16" autocomplete="nickname" required>
+    <div id="join-row">
+      <label for="code">Room code</label>
+      <input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Got one from a friend?">
+    </div>
+    <button id="go" class="primary" type="submit">Create a room</button>
+    <div id="solo">
+      <p class="hint" id="solo-label">Or play against AI</p>
+      <div class="levels" role="group" aria-labelledby="solo-label">
+        <button type="button" data-solo="easy">Easy</button>
+        <button type="button" data-solo="medium">Medium</button>
+        <button type="button" data-solo="hard">Hard</button>
+      </div>
+    </div>
+    <p id="home-error" class="error" role="alert"></p>
+  </form>
+</main>
+
+<section id="lobby" class="panel" hidden>
+  <p class="hint">Room code</p>
+  <p id="lobby-code"></p>
+  <button id="copy" type="button">Copy invite link</button>
+  <ul id="lobby-players"></ul>
+  <div id="add-bots">
+    <p class="hint" id="bots-label">Add an AI player</p>
+    <div class="levels" role="group" aria-labelledby="bots-label">
+      <button type="button" data-bot="easy">Easy</button>
+      <button type="button" data-bot="medium">Medium</button>
+      <button type="button" data-bot="hard">Hard</button>
+    </div>
+  </div>
+  <button id="start" class="primary" type="button">Deal the cards</button>
+  <p id="lobby-hint" class="hint"></p>
+  <p class="rule">Any +2 or +4 can be stacked on any other +2 or +4. Whoever can’t add to the pile takes it all.</p>
+</section>
+
+<section id="over" class="panel" hidden>
+  <h2 id="over-title"></h2>
+  <ul id="over-players"></ul>
+  <button id="again" class="primary" type="button">Play again</button>
+  <p id="over-hint" class="hint"></p>
+</section>
+
+<dialog id="suits" aria-labelledby="suits-title">
+  <h2 id="suits-title">Pick a suit</h2>
+  <div id="suit-buttons"></div>
+  <button id="suits-cancel" type="button">Back</button>
+</dialog>
+
+<div id="toast" role="status"></div>
+<div id="offline" hidden>Reconnecting…</div>
+<noscript>Pile On! needs JavaScript.</noscript>
+</body>
+</html>
