@@ -23,14 +23,14 @@ function table(...hands) {
 }
 const filler = () => [card(1, '1'), card(1, '1'), card(1, '1')];
 
-test('deck has 108 unique cards and a deal gives 7 each', () => {
+test('deck has 108 unique cards and a deal gives 5 each', () => {
   assert.equal(new Set(g.makeDeck().map((c) => c.id)).size, 108);
   const st = g.newRoom('TEST2');
   for (const id of ['a', 'b', 'c']) g.addPlayer(st, id, id, id);
   assert.equal(g.start(st, ['a', 'b', 'c']), undefined);
-  assert.deepEqual(st.players.map((p) => p.hand.length), [7, 7, 7]);
+  assert.deepEqual(st.players.map((p) => p.hand.length), [5, 5, 5]);
   assert.match(st.discard[0].v, /^\d$/);
-  assert.equal(st.deck.length, 108 - 21 - 1);
+  assert.equal(st.deck.length, 108 - 15 - 1);
 });
 
 test('+2 stacks on +4, +4 on +2, any suit, and the total carries', () => {
@@ -93,9 +93,21 @@ test('forgetting the last-card call can be caught; calling is safe', () => {
   assert.equal(st.players[0].hand.length, 3);
 
   st = table([a, card(1, '1')], filler());
-  assert.equal(g.call(st, 'p0'), undefined);
+  assert.ok(g.call(st, 'p0')); // two cards: too early
   g.play(st, 'p0', a.id);
+  assert.equal(g.canCall(st, 'p0'), true);
+  assert.equal(g.call(st, 'p0'), undefined);
   assert.ok(g.catchPlayer(st, 'p1'));
+});
+
+test('when the round clock ends, fewest cards wins and a stack counts', () => {
+  let st = table(filler(), filler().slice(1), filler());
+  g.endRound(st);
+  assert.equal(st.winner, 'p1');
+  st = table(filler().slice(1), filler());
+  st.pending = 4;
+  g.endRound(st);
+  assert.equal(st.winner, 'p1');
 });
 
 test('emptying your hand wins', () => {

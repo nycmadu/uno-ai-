@@ -4,12 +4,13 @@ import { Connection, createRoom } from './net.js';
 import { sound, isMuted, toggleMute } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
-const TURN_SECONDS = 45;
 
 let table;
 let conn = null;
 let view = null;
 let deadline = 0;
+let roundEnd = 0;
+let lastTick = 0;
 
 function el(tag, className, text) {
   const e = document.createElement(tag);
@@ -50,7 +51,7 @@ function updateGo() {
 
 function showHome(error = '') {
   conn = view = null;
-  deadline = 0;
+  deadline = roundEnd = 0;
   clearTimeout(render.over);
   if ($('suits').open) $('suits').close();
   table.clear();
@@ -151,6 +152,7 @@ function render(next) {
   const prev = view;
   view = next;
   deadline = view.remaining === null ? 0 : performance.now() + view.remaining;
+  roundEnd = view.roundLeft === null ? 0 : performance.now() + view.roundLeft;
   const playing = view.phase === 'play';
   const isHost = view.host === view.you;
   const online = view.players.filter((p) => p.online).length;
@@ -217,10 +219,17 @@ function renderSeats() {
     const count = el('span', 'count', p.count);
     count.title = `${p.count} cards`;
     seat.append(el('span', 'who', p.name), count);
+    if (view.turn === id) seat.append(el('span', 'clock'));
     if (view.exposed === id && view.order.includes(view.you)) {
       const b = el('button', '', 'Catch!');
       b.type = 'button';
       b.onclick = () => conn.send({ t: 'catch' });
+      // They get a moment to call it themselves first.
+      b.hidden = view.catchIn > 0;
+      setTimeout(() => {
+        b.hidden = false;
+        if (view && b.isConnected) placeLabels();
+      }, view.catchIn);
       seat.append(b);
     }
     return seat;
@@ -289,6 +298,7 @@ function announce(prev) {
       sound('alert');
       toast(`${nameOf(e.by)} caught ${you(e.who) ? 'you' : nameOf(e.who)}: +${e.n} cards`);
     } else if (e.t === 'left') toast(`${e.name} left`);
+    else if (e.t === 'time') toast('Time’s up! Fewest cards wins');
     else if (e.t === 'win') sound('win');
   }
   if (view.turn === view.you && prev?.turn !== view.you) sound('turn');
@@ -345,10 +355,20 @@ $('mute').onclick = () => (toggleMute(), muteLabel());
 muteLabel();
 
 setInterval(() => {
-  if (!deadline) return;
+  if (!deadline) return void ($('round').textContent = '');
   const left = Math.max(0, deadline - performance.now()) / 1000;
-  $('timer').firstElementChild.style.transform = `scaleX(${Math.min(1, left / TURN_SECONDS)})`;
-  $('timer').classList.toggle('low', left < 10);
+  const secs = Math.ceil(left);
+  for (const c of document.querySelectorAll('.clock')) {
+    c.textContent = secs;
+    c.classList.toggle('low', secs <= 5);
+  }
+  if (view?.turn === view?.you && secs <= 5 && secs > 0 && secs !== lastTick) sound('tick');
+  lastTick = secs;
+  const round = Math.ceil(Math.max(0, roundEnd - performance.now()) / 1000);
+  $('round').textContent = roundEnd ? `${Math.floor(round / 60)}:${String(round % 60).padStart(2, '0')}` : '';
+  $('round').classList.toggle('low', !!roundEnd && round <= 30);
+  $('timer').querySelector('i').style.transform = `scaleX(${Math.min(1, (left * 1000) / view.turnMs)})`;
+  $('timer').classList.toggle('low', secs <= 5);
 }, 100);
 
 // ---------- Start ----------
@@ -358,7 +378,7 @@ $('code').value = invited?.slice(0, 5).toUpperCase() ?? '';
 updateGo();
 
 // Card faces are painted once, so the lettering has to be loaded first.
-await document.fonts.load('80px "DM Serif Display"').catch(() => {});
+await document.fonts.load('900 80px Figtree').catch(() => {});
 try {
   table = new Table($('table'));
   table.onCard = chooseCard;

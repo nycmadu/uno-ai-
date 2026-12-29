@@ -3,7 +3,7 @@
 // Things worth animating are appended to state.events.
 
 export const MAX_PLAYERS = 8;
-export const HAND_SIZE = 7;
+export const HAND_SIZE = 5;
 const CATCH_PENALTY = 2;
 
 // Card: { id, s: suit 0-3 or null for wilds, v: '0'..'9' | 'skip' | 'rev' | '+2' | 'wild' | '+4' }
@@ -189,17 +189,13 @@ export function pass(st, id) {
   advance(st);
 }
 
-// Allowed just before playing the second-to-last card, or right after.
-export function canCall(st, id) {
-  const p = find(st, id);
-  if (!p || p.called || st.phase !== 'play') return false;
-  return st.exposed === id || (currentId(st) === id && p.hand.length === 2);
-}
+// Allowed once you are down to a single card and nobody has caught you yet.
+export const canCall = (st, id) => st.phase === 'play' && st.exposed === id;
 
 export function call(st, id) {
   if (!canCall(st, id)) return 'You cannot call that now.';
   find(st, id).called = true;
-  if (st.exposed === id) st.exposed = null;
+  st.exposed = null;
   st.events.push({ t: 'call', by: id });
 }
 
@@ -212,7 +208,22 @@ export function catchPlayer(st, id) {
   st.events.push({ t: 'caught', who, by: id, n });
 }
 
-// The clock ran out: take the cards, or draw one and move on.
+// The round clock ran out: fewest cards wins. A stack still waiting to be taken
+// counts against the player facing it, and a tie goes to whoever plays next.
+export function endRound(st) {
+  if (st.phase !== 'play') return;
+  if (st.pending) take(st, find(st, currentId(st)), st.pending);
+  const n = st.order.length;
+  let best = null;
+  for (let i = 0; i < n; i++) {
+    const p = find(st, st.order[(((st.turn + st.dir * i) % n) + n) % n]);
+    if (!best || p.hand.length < best.hand.length) best = p;
+  }
+  st.events.push({ t: 'time' });
+  finish(st, best.id);
+}
+
+// The turn clock ran out: take the cards, or draw one and move on.
 export function timeout(st) {
   const id = currentId(st);
   if (!id) return;

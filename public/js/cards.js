@@ -1,10 +1,10 @@
 // Card artwork, painted onto canvases and used as 3D textures.
 
 export const SUITS = [
-  { name: 'Ember', color: '#c93a22', dark: '#7d1a10', ink: '#fff1dc', path: 'M53 3C58 26 85 38 85 64C85 84 70 97 50 97C30 97 15 84 15 64C15 48 26 40 31 25C38 32 41 38 42 45C49 34 53 20 53 3Z' },
-  { name: 'Honey', color: '#e7a51f', dark: '#b06a08', ink: '#3a1f04', path: 'M50 3L91 26.500L91 73.500L50 97L9 73.500L9 26.500Z' },
-  { name: 'Tide', color: '#128a8c', dark: '#07474f', ink: '#eafaf4', path: 'M4 64C14 24 46 6 74 22C92 33 92 56 77 61C66 64 58 56 62 47C46 43 39 61 51 73C62 83 82 83 96 75L96 94L4 94Z' },
-  { name: 'Dusk', color: '#6440ad', dark: '#33186b', ink: '#f6edff', path: 'M62 5A46 46 0 1 0 95 66A40 40 0 0 1 62 5Z' },
+  { name: 'Ember', color: '#ff4a26', dark: '#d92408', edge: '#6b1002', ink: '#ffffff', path: 'M53 3C58 26 85 38 85 64C85 84 70 97 50 97C30 97 15 84 15 64C15 48 26 40 31 25C38 32 41 38 42 45C49 34 53 20 53 3Z' },
+  { name: 'Honey', color: '#ffb81c', dark: '#f28f00', edge: '#6e3a00', ink: '#ffffff', path: 'M50 3L91 26.500L91 73.500L50 97L9 73.500L9 26.500Z' },
+  { name: 'Tide', color: '#00b8ae', dark: '#008c91', edge: '#003f47', ink: '#ffffff', path: 'M4 64C14 24 46 6 74 22C92 33 92 56 77 61C66 64 58 56 62 47C46 43 39 61 51 73C62 83 82 83 96 75L96 94L4 94Z' },
+  { name: 'Dusk', color: '#9a4dff', dark: '#6a1fe0', edge: '#2c0670', ink: '#ffffff', path: 'M62 5A46 46 0 1 0 95 66A40 40 0 0 1 62 5Z' },
 ];
 
 export const LABELS = { skip: 'Skip', rev: 'Reverse', '+2': 'Plus two', '+4': 'Wild plus four', wild: 'Wild' };
@@ -12,7 +12,7 @@ export const cardName = (c) => (c.s === null ? LABELS[c.v] : `${SUITS[c.s].name}
 
 const W = 400;
 const H = 600;
-const SERIF = '"DM Serif Display", Georgia, serif';
+const BOLD = 'Figtree, system-ui, sans-serif';
 const CREAM = '#f3e6cb';
 
 function canvas(w = W, h = H) {
@@ -31,7 +31,7 @@ function emblem(g, suit, x, y, size) {
 }
 
 function text(g, s, x, y, size) {
-  g.font = `${size}px ${SERIF}`;
+  g.font = `900 ${size}px ${BOLD}`;
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   const m = g.measureText(s);
@@ -80,6 +80,19 @@ function icon(g, v, x, y, size) {
   if (v === 'rev') reverseIcon(g, x, y, size * 0.36);
   else if (v === 'skip') skipIcon(g, x, y, size * 0.36);
   else text(g, v, x, y, size);
+}
+
+// The same icon with a thick dark outline and a drop, so it pops off the card.
+function chunkyIcon(g, v, x, y, size, suit) {
+  const o = size * 0.045;
+  g.fillStyle = g.strokeStyle = suit.edge;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    icon(g, v, x + Math.cos(a) * o, y + Math.sin(a) * o, size);
+    icon(g, v, x + Math.cos(a) * o + o * 0.9, y + Math.sin(a) * o + o * 1.3, size);
+  }
+  g.fillStyle = g.strokeStyle = suit.ink;
+  icon(g, v, x, y, size);
 }
 
 // Fine paper grain so large flat areas do not look like plastic.
@@ -149,20 +162,27 @@ function suitFace(card) {
   frame(g, suit.ink);
 
   // Centre: the suit emblem as a pale seal, with the value cut into it.
+  g.fillStyle = suit.edge;
+  g.globalAlpha = 0.3;
+  emblem(g, card.s, W / 2 + 6, H / 2 + 10, 330);
+  g.globalAlpha = 0.38;
   g.fillStyle = suit.ink;
-  g.globalAlpha = 0.16;
-  emblem(g, card.s, W / 2, H / 2, 290);
+  emblem(g, card.s, W / 2, H / 2, 330);
   g.globalAlpha = 1;
-  g.fillStyle = g.strokeStyle = suit.ink;
-  icon(g, card.v, W / 2, H / 2 + (card.s === 0 ? 14 : 0), card.v === '+2' ? 170 : 210);
+  chunkyIcon(g, card.v, W / 2, H / 2 + (card.s === 0 ? 18 : 0), card.v === '+2' ? 200 : 260, suit);
 
   bothCorners(g, () => {
-    g.fillStyle = g.strokeStyle = suit.ink;
-    icon(g, card.v, 72, 76, card.v === '+2' ? 72 : 84);
-    emblem(g, card.s, 72, 146, 42);
+    chunkyIcon(g, card.v, 76, 78, card.v === '+2' ? 76 : 96, suit);
+    g.fillStyle = suit.ink;
+    emblem(g, card.s, 74, 150, 42);
   });
-  if (card.v === '6' || card.v === '9') g.fillRect(W / 2 - 45, H / 2 + 100, 90, 7);
-  grain(g, W, H, 11);
+  if (card.v === '6' || card.v === '9') {
+    g.fillStyle = suit.edge;
+    g.fillRect(W / 2 - 58, H / 2 + 128, 122, 20);
+    g.fillStyle = suit.ink;
+    g.fillRect(W / 2 - 52, H / 2 + 132, 104, 9);
+  }
+  grain(g, W, H, 6);
   return c;
 }
 

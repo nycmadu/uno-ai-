@@ -45,6 +45,7 @@ const SOUNDS = {
     for (let i = 0; i < Math.min(n, 12); i++) swish(t + i * 0.09, 3200, 0.09, 0.35);
   },
   turn: (t) => (tone(t, 587, 0.25, 0.1), tone(t + 0.11, 880, 0.35, 0.1)),
+  tick: (t) => tone(t, 1200, 0.06, 0.08),
   alert: (t) => (tone(t, 330, 0.18, 0.14), tone(t + 0.12, 247, 0.3, 0.14)),
   win: (t) => [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.12, f, 0.6, 0.12)),
 };

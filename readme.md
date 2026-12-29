@@ -4,11 +4,12 @@ An online card game for 2 to 8 players on a 3D table, with AI players when nobod
 
 ## Rules
 
-- Everyone gets 7 cards. Match the top card by suit, number or symbol, or play a wild. First to empty their hand wins.
+- Everyone gets 5 cards. Match the top card by suit, number or symbol, or play a wild. First to empty their hand wins.
 - **Stacking:** any +2 or +4 can go on any other +2 or +4. The total carries to the next player, and whoever can't (or won't) add to it takes the lot and misses their turn.
 - If you draw a card you can use, you may play it straight away or keep it.
-- Going down to one card? Press **Last card!** If you forget, anyone can catch you for 2 cards until the next player moves.
-- Turns last 45 seconds, then the game draws for you.
+- Down to one card? Press **Last card!** You get a 2 second head start, then anyone can catch you for 2 cards until the next player moves.
+- Turns last 20 seconds, then the game draws for you.
+- Rounds last 5 minutes at most. When time runs out, the fewest cards wins.
 
 ## AI players
 
@@ -24,11 +25,11 @@ None of them can see other hands.
 
 ```sh
 npm install
-npx wrangler login
-npm run deploy
+npx.cmd wrangler login
+npm.cmd run deploy
 ```
 
-This prints your game's address. The free Cloudflare plan is enough to start with.
+On Mac or Linux, drop the `.cmd`. The game goes live at the domain set in `wrangler.jsonc`. The free Cloudflare plan is enough to start with.
 
 To deploy on every push instead, open **Workers & Pages** in the Cloudflare dashboard, create a Worker from this GitHub repository, name it `pile-on`, and use `npx wrangler deploy` as the deploy command.
 

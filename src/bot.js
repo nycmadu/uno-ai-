@@ -143,6 +143,6 @@ export function botStep(st) {
     : me.bot === 'medium' && Math.random() < 0.75 ? mediumMove(st, me.hand) // the odd careless turn
     : easyMove(st, me.hand);
   if (!move) return void (st.drawn === null ? game.draw(st, me.id) : game.pass(st, me.id));
-  if (me.hand.length === 2 && Math.random() < LEVELS[me.bot].call) game.call(st, me.id);
   game.play(st, me.id, move.card.id, move.suit);
+  if (st.exposed === me.id && Math.random() < LEVELS[me.bot].call) game.call(st, me.id);
 }

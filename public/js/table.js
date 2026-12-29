@@ -120,7 +120,7 @@ export class Table {
     this.view = null;
 
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
-    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMapping = THREE.NeutralToneMapping; // keeps bright card colours bright
     r.toneMappingExposure = 1.05;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -155,7 +155,7 @@ export class Table {
 
   buildMaterials() {
     this.geo = cardGeometry();
-    const paper = { roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 };
+    const paper = { roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.22 };
     this.paper = paper;
     this.edgeMat = new THREE.MeshStandardMaterial({ color: '#d8ccb4', roughness: 0.8 });
     this.backMat = new THREE.MeshPhysicalMaterial({ ...paper, map: this.cardTexture(paintBack()) });

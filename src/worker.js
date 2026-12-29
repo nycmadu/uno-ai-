@@ -2,10 +2,12 @@ import { DurableObject } from 'cloudflare:workers';
 import * as game from './game.js';
 import { LEVELS, botDue, botName, botStep } from './bot.js';
 
-const TURN_MS = 45_000;
+const TURN_MS = 20_000;
+const ROUND_MS = 5 * 60_000;
+const CATCH_GRACE_MS = 2_000; // head start for calling your own last card
 const AWAY_TURN_MS = 8_000; // turn length for someone who is disconnected
-const BOT_MS = 1_300; // thinking time, so people can follow what bots do
-const BOT_EXPOSED_MS = 2_600; // longer when there is someone to catch
+const BOT_MS = 1_000; // thinking time, so people can follow what bots do
+const BOT_EXPOSED_MS = 3_500; // longer when there is someone to catch
 const EMPTY_ROOM_MS = 60 * 60_000;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -95,13 +97,17 @@ export class Room extends DurableObject {
         if (game.hostId(st, online) !== id) error = 'Only the host can start.';
         else if (st.phase === 'play') error = 'The round has already started.';
         else error = game.start(st, st.players.filter((p) => p.bot || online.has(p.id)).map((p) => p.id));
+        if (!error) st.endsAt = Date.now() + ROUND_MS;
         break;
       }
       case 'play': error = game.play(st, id, msg.card, msg.color); break;
       case 'draw': error = game.draw(st, id); break;
       case 'pass': error = game.pass(st, id); break;
       case 'call': error = game.call(st, id); break;
-      case 'catch': error = game.catchPlayer(st, id); break;
+      case 'catch':
+        if (st.exposed && Date.now() < st.exposedAt + CATCH_GRACE_MS) error = 'Give them a second to call it!';
+        else error = game.catchPlayer(st, id);
+        break;
       case 'addBot':
         if (game.hostId(st, this.connected()) !== id) error = 'Only the host can add AI players.';
         else if (st.phase === 'play') error = 'Wait for the round to finish.';
@@ -180,6 +186,8 @@ export class Room extends DurableObject {
         await this.ctx.storage.deleteAll();
         return;
       }
+    } else if (st.phase === 'play' && st.endsAt && now >= st.endsAt) {
+      game.endRound(st);
     } else if (st.botAt && now >= st.botAt) {
       st.botKey = null;
       botStep(st);
@@ -215,19 +223,27 @@ export class Room extends DurableObject {
     else if (botKey !== st.botKey) st.botAt = now + (st.exposed ? BOT_EXPOSED_MS : BOT_MS);
     st.botKey = botKey;
 
+    if (st.exposed !== st.exposedSeen) st.exposedAt = now;
+    st.exposedSeen = st.exposed;
+    const clocks = {
+      turnMs: TURN_MS,
+      roundLeft: id && st.endsAt ? Math.max(0, st.endsAt - now) : null,
+      catchIn: st.exposed ? Math.max(0, st.exposedAt + CATCH_GRACE_MS - now) : null,
+    };
     const remaining = st.deadline ? st.deadline - now : null;
     for (const ws of this.sockets()) {
       if (ws === except) continue;
       const view = game.viewFor(st, ws.deserializeAttachment().id, online, remaining);
       try {
-        ws.send(JSON.stringify({ t: 'state', ...view }));
+        ws.send(JSON.stringify({ t: 'state', ...view, ...clocks }));
       } catch {
         // Socket closed underneath us; its close handler will tidy up.
       }
     }
     st.events = [];
     await this.ctx.storage.put('state', st);
-    const wake = Math.min(st.botAt ?? Infinity, st.deadline ?? Infinity);
+    const roundEnd = st.deadline ? st.endsAt : null;
+    const wake = Math.min(st.botAt ?? Infinity, st.deadline ?? Infinity, roundEnd ?? Infinity);
     await this.ctx.storage.setAlarm(wake < Infinity ? wake : (st.emptySince ?? now) + EMPTY_ROOM_MS);
   }
 }

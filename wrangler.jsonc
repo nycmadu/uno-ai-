@@ -3,6 +3,7 @@
   "name": "pile-on",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "uno.chrisnyc.net", "custom_domain": true }],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
