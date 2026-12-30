@@ -44,11 +44,17 @@ export class Accounts extends DurableObject {
       );
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT NOT NULL, expires INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS attempts (who TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `);
     const have = new Set(this.sql.exec("SELECT name FROM pragma_table_info('users')").toArray().map((c) => c.name));
     if (!have.has('seen')) this.sql.exec('ALTER TABLE users ADD COLUMN seen INTEGER');
     if (!have.has('disabled')) this.sql.exec('ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0');
     this.admins = new Set((env.ADMIN_USERS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean));
+  }
+
+  // New accounts are allowed unless an admin has switched them off.
+  signUpsOpen() {
+    return this.one("SELECT value FROM settings WHERE key = 'signups'")?.value !== 'off';
   }
 
   isAdmin(name) {
@@ -70,6 +76,7 @@ export class Accounts extends DurableObject {
   }
 
   async signUp(name, password, ip) {
+    if (!this.signUpsOpen()) return { error: 'New accounts are turned off right now.' };
     if (typeof name !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(name)) return { error: 'Usernames are 3 to 16 letters, numbers or underscores.' };
     if (badPassword(password)) return { error: 'Passwords need at least 8 characters.' };
     if (!this.allowed(`ip:${ip}`, PER_IP)) return { error: 'Too many tries. Wait 15 minutes.' };
@@ -147,6 +154,10 @@ export class Accounts extends DurableObject {
     const caller = token && this.one('SELECT id, name FROM users WHERE id = ?', await this.userId(token));
     if (!caller || !this.isAdmin(caller.name)) return { denied: true };
     if (action === 'list') return this.adminList(search, page);
+    if (action === 'openSignUps' || action === 'closeSignUps') {
+      this.sql.exec("INSERT INTO settings VALUES ('signups', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", action === 'openSignUps' ? 'on' : 'off');
+      return { signUps: this.signUpsOpen() };
+    }
 
     const user = typeof id === 'string' && this.one('SELECT id, name FROM users WHERE id = ?', id);
     if (!user) return { error: 'That account no longer exists.' };
@@ -191,6 +202,7 @@ export class Accounts extends DurableObject {
         (SELECT COUNT(*) FROM sessions WHERE user = users.id AND expires > ?) AS devices
       FROM users WHERE instr(lower(name), lower(?)) > 0 ORDER BY created DESC, id LIMIT ? OFFSET ?`, Date.now(), find, PAGE + 1, offset).toArray();
     return {
+      signUps: this.signUpsOpen(),
       totals: this.one(`
         SELECT COUNT(*) AS accounts, COALESCE(SUM(created > ?1), 0) AS fresh, COALESCE(SUM(seen > ?1), 0) AS active,
           (SELECT COALESCE(SUM(played), 0) FROM results) AS played FROM users`, week),

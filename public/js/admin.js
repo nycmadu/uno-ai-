@@ -81,6 +81,7 @@ async function load(message = '') {
     }
     for (const [key, n] of Object.entries(data.totals)) $(`t-${key}`).textContent = n;
     $('people').replaceChildren(...(data.users.length ? data.users.map(person) : [el('p', 'No accounts match.', 'person')]));
+    showSignUps(data.signUps);
     $('prev').hidden = !page;
     $('next').hidden = !data.more;
     $('portal').hidden = false;
@@ -89,6 +90,24 @@ async function load(message = '') {
     $('message').textContent = err.message;
   }
 }
+
+function showSignUps(open) {
+  $('signups').checked = open;
+  $('signups-note').textContent = open ? 'Anyone can make an account' : 'Nobody new can make an account';
+}
+
+$('signups').onchange = async () => {
+  const open = $('signups').checked;
+  $('signups').disabled = true;
+  try {
+    showSignUps((await api({ action: open ? 'openSignUps' : 'closeSignUps' })).signUps);
+    $('message').textContent = '';
+  } catch (err) {
+    $('signups').checked = !open;
+    $('message').textContent = err.message;
+  }
+  $('signups').disabled = false;
+};
 
 let typing;
 $('search').addEventListener('input', () => {
