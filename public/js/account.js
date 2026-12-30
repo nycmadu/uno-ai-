@@ -1,6 +1,17 @@
 // Signing in, and the win record shown on the home screen.
 const $ = (id) => document.getElementById(id);
 const MODES = { easy: 'Easy AI', medium: 'Medium AI', hard: 'Hard AI', friends: 'With friends' };
+// Worked out from the saved record, so there is nothing extra to store.
+const BADGES = [
+  ['🏆', 'First win', (t) => t.won >= 1],
+  ['🔥', '3 in a row', (t, me) => me.best >= 3],
+  ['🧠', 'Beat Hard AI', (t, me) => me.modes.hard.won >= 1],
+  ['🎉', 'Beat a friend', (t, me) => me.modes.friends.won >= 1],
+  ['🃏', '25 games', (t) => t.played >= 25],
+  ['⭐', '10 wins', (t) => t.won >= 10],
+  ['🤖', '10 Hard wins', (t, me) => me.modes.hard.won >= 10],
+  ['👑', '50 wins', (t) => t.won >= 50],
+];
 const percent = (r) => (r.played ? `${Math.round((r.won / r.played) * 100)}%` : '–');
 
 let creating = false;
@@ -20,7 +31,16 @@ function show(me) {
   if (!me) return;
   const rows = Object.entries(MODES).map(([id, label]) => [label, me.modes[id]]);
   const total = rows.reduce((t, [, r]) => ({ played: t.played + r.played, won: t.won + r.won }), { played: 0, won: 0 });
-  $('account-name').textContent = me.name;
+  $('account-name').textContent = $('profile-title').textContent = me.name;
+  $('account-sum').textContent = `${total.won} ${total.won === 1 ? 'win' : 'wins'} · ${BADGES.filter(([, , has]) => has(total, me)).length} badges`;
+  $('badges').replaceChildren(...BADGES.map(([icon, label, has]) => {
+    const li = document.createElement('li');
+    const got = has(total, me);
+    li.className = got ? 'got' : '';
+    li.append(Object.assign(document.createElement('span'), { textContent: icon, ariaHidden: 'true' }), label);
+    if (!got) li.append(Object.assign(document.createElement('span'), { textContent: ' (not yet)', className: 'sr-only' }));
+    return li;
+  }));
   $('admin-link').hidden = !me.admin;
   $('stat-won').textContent = total.won;
   $('stat-played').textContent = total.played;
@@ -80,6 +100,7 @@ export function setupAccount(signedIn, toast) {
     }
     $('auth-go').disabled = false;
   });
+  $('signed-in').onclick = () => $('profile').showModal();
   $('change-open').onclick = () => {
     $('change-form').reset();
     $('change-error').textContent = '';
@@ -103,8 +124,9 @@ export function setupAccount(signedIn, toast) {
   $('sign-out').onclick = async () => {
     try {
       show(await api('signout', {}));
+      $('profile').close();
     } catch (err) {
-      $('home-error').textContent = err.message;
+      toast(err.message);
     }
   };
 }

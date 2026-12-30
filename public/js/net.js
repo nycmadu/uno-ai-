@@ -9,8 +9,8 @@ export async function createRoom() {
 }
 
 export class Connection {
-  constructor(code, name, { onState, onError, onStatus, onEnd }) {
-    Object.assign(this, { code, name, onState, onError, onStatus, onEnd });
+  constructor(code, name, { onState, onReact, onError, onStatus, onEnd }) {
+    Object.assign(this, { code, name, onState, onReact, onError, onStatus, onEnd });
     this.key = `pile-on:${code}`;
     this.tries = 0;
     this.open();
@@ -33,6 +33,7 @@ export class Connection {
         localStorage.setItem(this.key, msg.token);
         this.onStatus(true);
       } else if (msg.t === 'state') this.onState(msg);
+      else if (msg.t === 'react') this.onReact(msg);
       else if (msg.t === 'error') this.onError(msg.message);
     };
     ws.onclose = (e) => {

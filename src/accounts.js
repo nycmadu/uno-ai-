@@ -219,6 +219,12 @@ export class Accounts extends DurableObject {
     return { ...user, modes, admin: this.isAdmin(user.name) };
   }
 
+  leaderboard() {
+    return this.sql.exec(`
+      SELECT name, SUM(won) AS won, SUM(played) AS played FROM results JOIN users ON users.id = results.user
+      WHERE disabled = 0 GROUP BY users.id HAVING SUM(won) > 0 ORDER BY won DESC, played, name LIMIT 10`).toArray();
+  }
+
   async record(results) {
     this.ctx.storage.transactionSync(() => {
       for (const { user, mode, won } of results) {

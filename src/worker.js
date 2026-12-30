@@ -12,6 +12,8 @@ const AWAY_TURN_MS = 8_000; // turn length for someone who is disconnected
 const BOT_MS = 1_000; // thinking time, so people can follow what bots do
 const BOT_EXPOSED_MS = 3_500; // longer when there is someone to catch
 const EMPTY_ROOM_MS = 60 * 60_000;
+const REACTIONS = 8; // how many emoji the page offers
+const REACT_GAP_MS = 800;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 function newCode() {
@@ -30,6 +32,7 @@ async function accountApi(request, env, action) {
     Response.json(body, { headers: { 'Cache-Control': 'no-store', ...(setCookie && { 'Set-Cookie': setCookie }) } });
 
   if (action === 'me' && request.method === 'GET') return reply({ me: token ? await accounts(env).me(token) : null });
+  if (action === 'leaderboard' && request.method === 'GET') return reply({ players: await accounts(env).leaderboard() });
   // Another site cannot send JSON here without the browser asking first.
   if (request.method !== 'POST' || !request.headers.get('Content-Type')?.startsWith('application/json')) {
     return new Response('Not allowed', { status: 405 });
@@ -38,7 +41,7 @@ async function accountApi(request, env, action) {
     if (token) await accounts(env).signOut(token);
     return reply({ me: null }, cookie('', 0));
   }
-  if (action === 'me') return new Response('Not allowed', { status: 405 });
+  if (action === 'me' || action === 'leaderboard') return new Response('Not allowed', { status: 405 });
   const body = await request.json().catch(() => null);
   if (action === 'admin') {
     const result = await accounts(env).admin(token, body ?? {});
@@ -65,7 +68,7 @@ export default {
       return new Response('Could not create a room', { status: 503 });
     }
 
-    const account = url.pathname.match(/^\/api\/(me|signup|signin|signout|password|admin)$/);
+    const account = url.pathname.match(/^\/api\/(me|signup|signin|signout|password|admin|leaderboard)$/);
     if (account) return accountApi(request, env, account[1]);
 
     const match = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{5})\/ws$/);
@@ -136,6 +139,7 @@ export class Room extends DurableObject {
     }
     if (!id) return;
 
+    if (msg.t === 'react') return this.react(id, msg.e);
     const st = this.st;
     let error;
     switch (msg.t) {
@@ -179,6 +183,30 @@ export class Room extends DurableObject {
     }
     if (error) ws.send(JSON.stringify({ t: 'error', message: error }));
     else await this.commit();
+  }
+
+  // Emoji are passed straight on and never saved.
+  react(id, e) {
+    const now = Date.now();
+    this.reacted ??= new Map();
+    if (!Number.isInteger(e) || e < 0 || e >= REACTIONS || now < (this.reacted.get(id) ?? 0) + REACT_GAP_MS) return;
+    this.reacted.set(id, now);
+    this.shout(id, e);
+    // An AI sometimes answers, so solo games are not silent.
+    const bots = this.st.players.filter((p) => p.bot);
+    if (!bots.length || Math.random() < 0.4) return;
+    const bot = bots[game.quickInt(bots.length)];
+    this.ctx.waitUntil(scheduler.wait(900 + Math.random() * 900).then(() => this.shout(bot.id, game.quickInt(REACTIONS))));
+  }
+
+  shout(by, e) {
+    for (const ws of this.sockets()) {
+      try {
+        ws.send(JSON.stringify({ t: 'react', by, e }));
+      } catch {
+        // Socket closed underneath us; its close handler will tidy up.
+      }
+    }
   }
 
   async join(ws, msg) {

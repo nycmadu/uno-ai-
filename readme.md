@@ -25,6 +25,8 @@ None of them can see other hands.
 
 Signing in is optional. An account is a username and password, and keeps wins, rounds played, win rate and best streak, split by AI level and games with friends. Leaving a round early counts as a loss.
 
+The top 10 accounts by wins are shown to everyone under **Top players**.
+
 Passwords are stored salted and hashed. No email is collected, so a forgotten password can only be reset by an admin.
 
 Accounts named in `ADMIN_USERS` in `wrangler.jsonc` can open `/admin` to see every account, set a temporary password, sign someone out everywhere, turn an account off, clear a record or delete an account, and to switch new sign-ups on or off. Make sure a name is already registered before adding it there, since whoever holds that name becomes an admin.
@@ -55,4 +57,5 @@ npm run vendor  # refresh public/vendor after upgrading three or the fonts
 - `src/score.js`: which results count for whom
 - `src/worker.js`: rooms and connections, one Durable Object per room
 - `public/js/table.js`: the 3D table
+- `public/js/extras.js`: the menu extras, reactions and confetti
 - `public/js/cards.js`: the card artwork

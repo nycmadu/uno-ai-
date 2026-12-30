@@ -2,6 +2,7 @@ import { Table } from './table.js';
 import { SUITS, cardName } from './cards.js';
 import { Connection, createRoom } from './net.js';
 import { refreshAccount, setupAccount } from './account.js';
+import { REACTIONS, burst, confetti, feltColor, setupMenu } from './extras.js';
 import { sound, isMuted, toggleMute } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -59,6 +60,7 @@ function showHome(error = '') {
   for (const id of ['lobby', 'over', 'hud', 'bar', 'stack', 'offline']) $(id).hidden = true;
   $('seats').replaceChildren();
   $('hand-buttons').replaceChildren();
+  $('react').hidden = true;
   $('home').hidden = false;
   $('home-error').textContent = error;
   setBusy(false);
@@ -66,17 +68,22 @@ function showHome(error = '') {
   setTimeout(refreshAccount, 400); // a round just left takes a moment to be saved
 }
 
+const rivals = () => Number(document.querySelector('[name=rivals]:checked').value);
+
 function connect(code, name, solo = null) {
   history.replaceState(null, '', `?room=${code}`);
   conn = new Connection(code, name, {
     onState: (next) => {
       render(next);
-      // Playing alone: seat one AI and deal straight away.
+      // Playing alone: seat the AI players and deal straight away.
       if (solo && next.phase === 'lobby') {
-        conn.send({ t: 'addBot', level: solo });
+        for (let i = 0; i < rivals(); i++) conn.send({ t: 'addBot', level: solo });
         conn.send({ t: 'start' });
       }
       solo = null;
+    },
+    onReact: ({ by, e }) => {
+      if (view) burst(REACTIONS[e], by === view.you ? null : table.seatScreen(by));
     },
     onError: toast,
     onStatus: (ok) => ($('offline').hidden = ok),
@@ -181,9 +188,15 @@ function render(next) {
     $('over-title').textContent = view.winner === view.you ? 'You win!' : `${nameOf(view.winner)} wins!`;
     playerList($('over-players'), (p) => [p.count ? `${p.count} left` : '', winsText(p.wins)].filter(Boolean).join(' · '));
     // Let the winning card land first.
-    if ($('over').hidden) render.over = setTimeout(() => ($('over').hidden = false), 900);
+    if ($('over').hidden) {
+      render.over = setTimeout(() => {
+        $('over').hidden = false;
+        if (view?.winner === view?.you && prev?.phase === 'play') confetti();
+      }, 900);
+    }
   }
 
+  $('react').hidden = view.phase === 'lobby';
   $('hud').hidden = !playing;
   if (playing) renderHud();
   renderSeats();
@@ -384,9 +397,11 @@ $('code').value = invited?.slice(0, 5).toUpperCase() ?? '';
 updateGo();
 
 // Card faces are painted once, so the lettering has to be loaded first.
-await document.fonts.load('900 80px Figtree').catch(() => {});
+await Promise.all(['900 80px Figtree', 'italic 900 80px Figtree'].map((f) => document.fonts.load(f))).catch(() => {});
+setupMenu((color) => table?.setFelt(color), (e) => conn?.send({ t: 'react', e }));
 try {
   table = new Table($('table'));
+  table.setFelt(feltColor());
   table.onCard = chooseCard;
   table.onDeck = drawCard;
   table.onLayout = () => view && placeLabels();

@@ -246,11 +246,11 @@ export class Table {
 
     // Woven cloth: speckled colour plus a bump map of short crossing fibres.
     const feltTex = canvasTexture(512, 512, (g, w, h) => {
-      g.fillStyle = '#1d4a3c';
+      g.fillStyle = '#d6d6d6'; // tinted by setFelt
       g.fillRect(0, 0, w, h);
       const img = g.getImageData(0, 0, w, h);
       for (let i = 0; i < img.data.length; i += 4) {
-        const n = (Math.random() - 0.5) * 26;
+        const n = (Math.random() - 0.5) * 70;
         for (let j = 0; j < 3; j++) img.data[i + j] += n;
       }
       g.putImageData(img, 0, 0);
@@ -277,7 +277,7 @@ export class Table {
       new THREE.CircleGeometry(1, 96),
       new THREE.MeshPhysicalMaterial({
         map: feltTex, bumpMap: feltBump, bumpScale: 1.6, roughness: 1,
-        sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color('#5fae93'),
+        sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color('#888888'),
       }),
     );
     this.felt.rotation.x = -Math.PI / 2;
@@ -368,6 +368,11 @@ export class Table {
   }
 
   // ---------- Layout ----------
+
+  setFelt(color) {
+    this.felt.material.color.set(color);
+    this.felt.material.sheenColor.set(color).lerp(new THREE.Color('#ffffff'), 0.25);
+  }
 
   resize() {
     const w = this.canvas.clientWidth;
