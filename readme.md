@@ -4,7 +4,7 @@ An online card game for 2 to 8 players on a 3D table, with AI players when nobod
 
 ## Rules
 
-- Everyone gets 7 cards, whatever the AI level. Match the top card by suit, number or symbol, or play a wild. First to empty their hand wins.
+- Everyone gets 7 cards, whatever the AI level. Match the top card by color, number or symbol, or play a wild. First to empty their hand wins.
 - **Stacking:** any +2 or +4 can go on any other +2 or +4. The total carries to the next player, and whoever can't (or won't) add to it takes the lot and misses their turn.
 - If you draw a card you can use, you may play it straight away or keep it.
 - Down to one card? Press **Last card!** You get a 2 second head start, then anyone can catch you for 2 cards until the next player moves.
@@ -20,6 +20,12 @@ An online card game for 2 to 8 players on a 3D table, with AI players when nobod
 | Hard | Plays the round out in its head hundreds of times before every move |
 
 None of them can see other hands.
+
+## Accounts
+
+Signing in is optional. An account is a username and password, and keeps wins, rounds played, win rate and best streak, split by AI level and games with friends. Leaving a round early counts as a loss.
+
+Passwords are stored salted and hashed. No email is collected, so a forgotten password cannot be reset.
 
 ## Put it online
 
@@ -43,6 +49,8 @@ npm run vendor  # refresh public/vendor after upgrading three or the fonts
 
 - `src/game.js`: the rules
 - `src/bot.js`: the AI players
+- `src/accounts.js`: accounts, sign-ins and win records, in one Durable Object
+- `src/score.js`: which results count for whom
 - `src/worker.js`: rooms and connections, one Durable Object per room
 - `public/js/table.js`: the 3D table
 - `public/js/cards.js`: the card artwork

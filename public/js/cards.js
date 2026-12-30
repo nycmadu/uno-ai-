@@ -1,10 +1,10 @@
 // Card artwork, painted onto canvases and used as 3D textures.
 
 export const SUITS = [
-  { name: 'Ember', color: '#ff4a26', dark: '#d92408', edge: '#6b1002', ink: '#ffffff', path: 'M53 3C58 26 85 38 85 64C85 84 70 97 50 97C30 97 15 84 15 64C15 48 26 40 31 25C38 32 41 38 42 45C49 34 53 20 53 3Z' },
-  { name: 'Honey', color: '#ffb81c', dark: '#f28f00', edge: '#6e3a00', ink: '#ffffff', path: 'M50 3L91 26.500L91 73.500L50 97L9 73.500L9 26.500Z' },
-  { name: 'Tide', color: '#00b8ae', dark: '#008c91', edge: '#003f47', ink: '#ffffff', path: 'M4 64C14 24 46 6 74 22C92 33 92 56 77 61C66 64 58 56 62 47C46 43 39 61 51 73C62 83 82 83 96 75L96 94L4 94Z' },
-  { name: 'Dusk', color: '#9a4dff', dark: '#6a1fe0', edge: '#2c0670', ink: '#ffffff', path: 'M62 5A46 46 0 1 0 95 66A40 40 0 0 1 62 5Z' },
+  { name: 'Red', color: '#e3231b', ink: '#ffffff', path: 'M53 3C58 26 85 38 85 64C85 84 70 97 50 97C30 97 15 84 15 64C15 48 26 40 31 25C38 32 41 38 42 45C49 34 53 20 53 3Z' },
+  { name: 'Yellow', color: '#ffc800', ink: '#1a1a1a', path: 'M50 3L91 26.500L91 73.500L50 97L9 73.500L9 26.500Z' },
+  { name: 'Green', color: '#2f9e3a', ink: '#ffffff', path: 'M4 64C14 24 46 6 74 22C92 33 92 56 77 61C66 64 58 56 62 47C46 43 39 61 51 73C62 83 82 83 96 75L96 94L4 94Z' },
+  { name: 'Blue', color: '#0a62c9', ink: '#ffffff', path: 'M62 5A46 46 0 1 0 95 66A40 40 0 0 1 62 5Z' },
 ];
 
 export const LABELS = { skip: 'Skip', rev: 'Reverse', '+2': 'Plus two', '+4': 'Wild plus four', wild: 'Wild' };
@@ -13,7 +13,9 @@ export const cardName = (c) => (c.s === null ? LABELS[c.v] : `${SUITS[c.s].name}
 const W = 400;
 const H = 600;
 const BOLD = 'Figtree, system-ui, sans-serif';
-const CREAM = '#f3e6cb';
+const WHITE = '#ffffff';
+const BLACK = '#141414';
+const EDGE = 24; // the white border
 
 function canvas(w = W, h = H) {
   const c = document.createElement('canvas');
@@ -31,115 +33,113 @@ function emblem(g, suit, x, y, size) {
 }
 
 function text(g, s, x, y, size) {
-  g.font = `900 ${size}px ${BOLD}`;
+  g.font = `italic 900 ${size}px ${BOLD}`;
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   const m = g.measureText(s);
   g.fillText(s, x, y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
 }
 
-function arrow(g, x, y, angle, size) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(angle);
-  g.beginPath();
-  g.moveTo(size, 0);
-  g.lineTo(-size * 0.6, -size * 0.85);
-  g.lineTo(-size * 0.6, size * 0.85);
-  g.closePath();
-  g.fill();
-  g.restore();
-}
-
-function reverseIcon(g, x, y, r) {
-  g.lineWidth = r * 0.24;
-  g.lineCap = 'butt';
-  for (const a of [0, Math.PI]) {
-    g.beginPath();
-    g.arc(x, y, r, a + 0.35, a + Math.PI - 0.35);
-    g.stroke();
-    const e = a + Math.PI - 0.35;
-    arrow(g, x + Math.cos(e) * r, y + Math.sin(e) * r, e + Math.PI / 2, r * 0.38);
-  }
-}
-
-// An arrow hopping over the player who misses a turn.
+// The "no entry" sign: this player misses a turn.
 function skipIcon(g, x, y, r) {
-  g.lineWidth = r * 0.24;
-  g.lineCap = 'round';
+  g.lineWidth = r * 0.34;
   g.beginPath();
-  g.arc(x, y + r * 0.35, r, Math.PI, Math.PI * 1.9);
+  g.arc(x, y, r, 0, 7);
+  g.moveTo(x + r * 0.7, y - r * 0.7);
+  g.lineTo(x - r * 0.7, y + r * 0.7);
   g.stroke();
-  arrow(g, x + r * 0.97, y + r * 0.2, Math.PI * 0.45, r * 0.38);
-  g.beginPath();
-  g.arc(x, y + r * 0.45, r * 0.3, 0, 7);
-  g.fill();
+}
+
+// Two arrows side by side, pointing opposite ways.
+function reverseIcon(g, x, y, r) {
+  for (const turn of [0, Math.PI]) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(turn + Math.PI / 5);
+    g.beginPath();
+    g.moveTo(-r * 0.86, r * 0.85);
+    g.lineTo(-r * 0.86, -r * 0.3);
+    g.lineTo(-r * 1.2, -r * 0.3);
+    g.lineTo(-r * 0.6, -r * 1.15);
+    g.lineTo(0, -r * 0.3);
+    g.lineTo(-r * 0.34, -r * 0.3);
+    g.lineTo(-r * 0.34, r * 0.85);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
 }
 
 function icon(g, v, x, y, size) {
   if (v === 'rev') reverseIcon(g, x, y, size * 0.36);
-  else if (v === 'skip') skipIcon(g, x, y, size * 0.36);
+  else if (v === 'skip') skipIcon(g, x, y, size * 0.34);
   else text(g, v, x, y, size);
 }
 
-// The same icon with a thick dark outline and a drop, so it pops off the card.
-function chunkyIcon(g, v, x, y, size, suit) {
-  const o = size * 0.045;
-  g.fillStyle = g.strokeStyle = suit.edge;
+// The icon with a black outline and a hard drop shadow down and to the left.
+function chunkyIcon(g, v, x, y, size, fill) {
+  const o = size * 0.03;
+  g.fillStyle = g.strokeStyle = BLACK;
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
-    icon(g, v, x + Math.cos(a) * o, y + Math.sin(a) * o, size);
-    icon(g, v, x + Math.cos(a) * o + o * 0.9, y + Math.sin(a) * o + o * 1.3, size);
+    const dx = Math.cos(a) * o;
+    const dy = Math.sin(a) * o;
+    for (const k of [0, 0.8, 1.6]) icon(g, v, x + dx - o * k, y + dy + o * k, size);
   }
-  g.fillStyle = g.strokeStyle = suit.ink;
+  g.fillStyle = g.strokeStyle = fill;
   icon(g, v, x, y, size);
 }
 
-// Fine paper grain so large flat areas do not look like plastic.
-function grain(g, w, h, strength) {
-  const img = g.getImageData(0, 0, w, h);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const n = (Math.random() - 0.5) * strength;
-    img.data[i] += n;
-    img.data[i + 1] += n;
-    img.data[i + 2] += n;
-  }
-  g.putImageData(img, 0, 0);
+function base(g, fill) {
+  g.fillStyle = WHITE;
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = fill;
+  g.beginPath();
+  g.roundRect(EDGE, EDGE, W - EDGE * 2, H - EDGE * 2, 30);
+  g.fill();
 }
 
-function frame(g, ink) {
-  g.strokeStyle = ink;
-  g.globalAlpha = 0.75;
-  g.lineWidth = 3;
-  g.beginPath();
-  g.roundRect(17, 17, W - 34, H - 34, 24);
-  g.stroke();
-  g.globalAlpha = 0.35;
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.roundRect(25, 25, W - 50, H - 50, 18);
-  g.stroke();
-  g.globalAlpha = 1;
-}
-
-// Engraved sunburst lines behind the centre medallion.
-function rays(g, ink) {
-  g.strokeStyle = ink;
-  g.globalAlpha = 0.13;
-  g.lineWidth = 2;
+// Work inside the big tilted oval in the middle of every card.
+function oval(g, draw, scale = 1) {
   g.save();
+  g.translate(W / 2, H / 2);
+  g.rotate(Math.PI / 7);
   g.beginPath();
-  g.roundRect(25, 25, W - 50, H - 50, 18);
-  g.clip();
-  for (let i = 0; i < 90; i++) {
-    const a = (i / 90) * Math.PI * 2;
-    g.beginPath();
-    g.moveTo(W / 2 + Math.cos(a) * 128, H / 2 + Math.sin(a) * 128);
-    g.lineTo(W / 2 + Math.cos(a) * 420, H / 2 + Math.sin(a) * 420);
-    g.stroke();
-  }
+  g.ellipse(0, 0, 146 * scale, 236 * scale, 0, 0, 7);
+  draw();
   g.restore();
-  g.globalAlpha = 1;
+}
+
+function quarters(g, scale) {
+  oval(g, () => {
+    g.clip();
+    // Red and blue on top, yellow and green below.
+    [[0, -1, -1], [3, 0, -1], [1, -1, 0], [2, 0, 0]].forEach(([s, x, y]) => {
+      g.fillStyle = SUITS[s].color;
+      g.fillRect(x * 300, y * 300, 300, 300);
+    });
+  }, scale);
+}
+
+// Small overlapping cards, for +2 and +4.
+function miniCards(g, list) {
+  for (const [s, x, y] of list) {
+    g.save();
+    g.translate(W / 2 + x, H / 2 + y);
+    g.transform(1, 0, -0.2, 1, 0, 0);
+    g.beginPath();
+    g.roundRect(-46, -70, 92, 140, 12);
+    g.fillStyle = WHITE;
+    g.strokeStyle = BLACK;
+    g.lineWidth = 6;
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.roundRect(-36, -60, 72, 120, 7);
+    g.fillStyle = SUITS[s].color;
+    g.fill();
+    g.restore();
+  }
 }
 
 function bothCorners(g, draw) {
@@ -152,85 +152,57 @@ function bothCorners(g, draw) {
 
 function suitFace(card) {
   const [c, g] = canvas();
-  const suit = SUITS[card.s];
-  const bg = g.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H / 2, 400);
-  bg.addColorStop(0, suit.color);
-  bg.addColorStop(1, suit.dark);
-  g.fillStyle = bg;
-  g.fillRect(0, 0, W, H);
-  rays(g, suit.ink);
-  frame(g, suit.ink);
-
-  // Centre: the suit emblem as a pale seal, with the value cut into it.
-  g.fillStyle = suit.edge;
-  g.globalAlpha = 0.3;
-  emblem(g, card.s, W / 2 + 6, H / 2 + 10, 330);
-  g.globalAlpha = 0.38;
-  g.fillStyle = suit.ink;
-  emblem(g, card.s, W / 2, H / 2, 330);
-  g.globalAlpha = 1;
-  chunkyIcon(g, card.v, W / 2, H / 2 + (card.s === 0 ? 18 : 0), card.v === '+2' ? 200 : 260, suit);
+  const { color } = SUITS[card.s];
+  base(g, color);
+  oval(g, () => {
+    g.fillStyle = WHITE;
+    g.fill();
+  });
+  if (card.v === '+2') miniCards(g, [[card.s, 34, -40], [card.s, -34, 40]]);
+  else chunkyIcon(g, card.v, W / 2, H / 2, card.v.length > 1 ? 250 : 310, color);
 
   bothCorners(g, () => {
-    chunkyIcon(g, card.v, 76, 78, card.v === '+2' ? 76 : 96, suit);
-    g.fillStyle = suit.ink;
-    emblem(g, card.s, 74, 150, 42);
+    chunkyIcon(g, card.v, 82, 88, card.v === '+2' ? 78 : 98, WHITE);
+    // A small shape per colour, for anyone who cannot tell the colours apart.
+    g.fillStyle = SUITS[card.s].ink;
+    emblem(g, card.s, 68, 160, 32);
   });
   if (card.v === '6' || card.v === '9') {
-    g.fillStyle = suit.edge;
-    g.fillRect(W / 2 - 58, H / 2 + 128, 122, 20);
-    g.fillStyle = suit.ink;
-    g.fillRect(W / 2 - 52, H / 2 + 132, 104, 9);
+    g.fillStyle = BLACK;
+    g.fillRect(W / 2 - 66, H / 2 + 126, 124, 16);
   }
-  grain(g, W, H, 6);
   return c;
 }
 
-const DIAMOND = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-
 function wildFace(card) {
   const [c, g] = canvas();
-  const bg = g.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#23262f');
-  bg.addColorStop(1, '#0d0f14');
-  g.fillStyle = bg;
-  g.fillRect(0, 0, W, H);
-  rays(g, CREAM);
-  frame(g, CREAM);
-  DIAMOND.forEach(([x, y], s) => {
-    g.fillStyle = SUITS[s].color;
-    const cx = W / 2 + x * 82;
-    const cy = H / 2 + y * 82;
-    g.save();
-    g.translate(cx, cy);
-    g.rotate(Math.PI / 4);
-    g.beginPath();
-    g.roundRect(-53, -53, 106, 106, 14);
-    g.fill();
-    g.restore();
-    g.fillStyle = SUITS[s].ink;
-    emblem(g, s, cx, cy, 62);
-  });
-  bothCorners(g, () => {
-    g.fillStyle = CREAM;
-    if (card.v === '+4') text(g, '+4', 74, 78, 76);
-    else DIAMOND.forEach(([x, y], s) => {
-      g.fillStyle = SUITS[s].color;
-      emblem(g, s, 74 + x * 21, 78 + y * 21, 26);
-    });
-  });
+  base(g, BLACK);
   if (card.v === '+4') {
-    g.fillStyle = '#0d0f14';
-    g.beginPath();
-    g.arc(W / 2, H / 2, 70, 0, 7);
-    g.fill();
-    g.strokeStyle = CREAM;
-    g.lineWidth = 3;
-    g.stroke();
-    g.fillStyle = CREAM;
-    text(g, '+4', W / 2 - 3, H / 2, 88);
+    oval(g, () => {
+      g.fillStyle = WHITE;
+      g.fill();
+    });
+    miniCards(g, [[3, 34, -74], [2, 78, 0], [0, -70, 4], [1, -30, 76]]);
+  } else {
+    oval(g, () => {
+      g.fillStyle = WHITE;
+      g.fill();
+    });
+    quarters(g, 0.94);
   }
-  grain(g, W, H, 9);
+  bothCorners(g, () => {
+    if (card.v === '+4') return chunkyIcon(g, '+4', 86, 88, 78, WHITE);
+    g.save();
+    g.translate(76, 96);
+    g.scale(0.2, 0.2);
+    g.translate(-W / 2, -H / 2);
+    oval(g, () => {
+      g.fillStyle = WHITE;
+      g.fill();
+    }, 1.12);
+    quarters(g, 1);
+    g.restore();
+  });
   return c;
 }
 
@@ -238,39 +210,17 @@ export const paintFace = (card) => (card.s === null ? wildFace(card) : suitFace(
 
 export function paintBack() {
   const [c, g] = canvas();
-  g.fillStyle = '#16243f';
-  g.fillRect(0, 0, W, H);
-  g.save();
-  g.beginPath();
-  g.roundRect(34, 34, W - 68, H - 68, 16);
-  g.clip();
-  g.strokeStyle = '#d9b871';
-  g.globalAlpha = 0.5;
-  g.lineWidth = 2;
-  // Overlapping rings, like the engraving on a proper deck.
-  for (let y = 0; y <= H; y += 33) for (let x = 0; x <= W; x += 33) {
-    g.beginPath();
-    g.arc(x + 2, y + 3, 24, 0, 7);
-    g.stroke();
-  }
-  g.restore();
-  g.fillStyle = '#16243f';
-  g.strokeStyle = '#d9b871';
-  g.lineWidth = 4;
+  base(g, BLACK);
+  oval(g, () => {
+    g.fillStyle = WHITE;
+    g.fill();
+  });
+  quarters(g, 0.95);
   g.save();
   g.translate(W / 2, H / 2);
-  g.rotate(Math.PI / 4);
-  g.beginPath();
-  g.roundRect(-92, -92, 184, 184, 20);
-  g.fill();
-  g.stroke();
+  g.rotate(-Math.PI / 10);
+  chunkyIcon(g, 'PILE', 0, -58, 124, WHITE);
+  chunkyIcon(g, 'ON!', 0, 58, 124, WHITE);
   g.restore();
-  g.fillStyle = '#e6c884';
-  DIAMOND.forEach(([x, y], s) => emblem(g, s, W / 2 + x * 58, H / 2 + y * 58, 50));
-  g.lineWidth = 5;
-  g.beginPath();
-  g.roundRect(26, 26, W - 52, H - 52, 20);
-  g.stroke();
-  grain(g, W, H, 9);
   return c;
 }

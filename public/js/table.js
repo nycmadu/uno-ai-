@@ -157,7 +157,7 @@ export class Table {
     this.geo = cardGeometry();
     const paper = { roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.22 };
     this.paper = paper;
-    this.edgeMat = new THREE.MeshStandardMaterial({ color: '#d8ccb4', roughness: 0.8 });
+    this.edgeMat = new THREE.MeshStandardMaterial({ color: '#f4f4f4', roughness: 0.8 });
     this.backMat = new THREE.MeshPhysicalMaterial({ ...paper, map: this.cardTexture(paintBack()) });
     this.faceMats = new Map();
     const glow = canvasTexture(128, 192, (g, w, h) => {

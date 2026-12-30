@@ -137,7 +137,7 @@ export function play(st, id, cardId, color) {
   if (i < 0) return 'You do not have that card.';
   const card = p.hand[i];
   if (!canPlay(st, card)) return st.pending ? 'Stack a +2 or +4, or take the cards.' : 'That card does not match.';
-  if (card.s === null && ![0, 1, 2, 3].includes(color)) return 'Pick a suit for the wild card.';
+  if (card.s === null && ![0, 1, 2, 3].includes(color)) return 'Pick a color for the wild card.';
 
   p.hand.splice(i, 1);
   st.discard.push(card);

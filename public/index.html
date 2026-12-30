@@ -60,6 +60,27 @@
     </div>
     <p id="home-error" class="error" role="alert"></p>
   </form>
+  <div id="account">
+    <div id="signed-out">
+      <button id="account-open" type="button">Sign in to track your wins</button>
+    </div>
+    <div id="signed-in" hidden>
+      <div class="account-top"><b id="account-name"></b><button id="sign-out" type="button">Sign out</button></div>
+      <dl class="stats">
+        <div><dt>Wins</dt><dd id="stat-won"></dd></div>
+        <div><dt>Played</dt><dd id="stat-played"></dd></div>
+        <div><dt>Win rate</dt><dd id="stat-rate"></dd></div>
+        <div><dt>Best streak</dt><dd id="stat-best"></dd></div>
+      </dl>
+      <details>
+        <summary>Wins by mode</summary>
+        <table>
+          <thead><tr><th scope="col">Mode</th><th scope="col">Won</th><th scope="col">Played</th><th scope="col">Rate</th></tr></thead>
+          <tbody id="stat-modes"></tbody>
+        </table>
+      </details>
+    </div>
+  </div>
 </main>
 
 <section id="lobby" class="panel" hidden>
@@ -88,9 +109,24 @@
 </section>
 
 <dialog id="suits" aria-labelledby="suits-title">
-  <h2 id="suits-title">Pick a suit</h2>
+  <h2 id="suits-title">Pick a color</h2>
   <div id="suit-buttons"></div>
   <button id="suits-cancel" type="button">Back</button>
+</dialog>
+
+<dialog id="auth" aria-labelledby="auth-title">
+  <h2 id="auth-title"></h2>
+  <form id="auth-form">
+    <label for="auth-name">Username</label>
+    <input id="auth-name" minlength="3" maxlength="16" pattern="[A-Za-z0-9_]+" title="Letters, numbers and underscores" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="auth-password">Password</label>
+    <input id="auth-password" type="password" minlength="8" maxlength="100" required>
+    <p id="auth-note" class="hint">At least 8 characters. There is no email on file, so a forgotten password can’t be reset.</p>
+    <p id="auth-error" class="error" role="alert"></p>
+    <button id="auth-go" class="primary" type="submit"></button>
+  </form>
+  <button id="auth-switch" type="button"></button>
+  <button id="auth-cancel" type="button">Back</button>
 </dialog>
 
 <div id="toast" role="status"></div>

@@ -1,6 +1,7 @@
 import { Table } from './table.js';
 import { SUITS, cardName } from './cards.js';
 import { Connection, createRoom } from './net.js';
+import { refreshAccount, setupAccount } from './account.js';
 import { sound, isMuted, toggleMute } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -62,6 +63,7 @@ function showHome(error = '') {
   $('home-error').textContent = error;
   setBusy(false);
   updateGo();
+  setTimeout(refreshAccount, 400); // a round just left takes a moment to be saved
 }
 
 function connect(code, name, solo = null) {
@@ -374,6 +376,10 @@ setInterval(() => {
 // ---------- Start ----------
 
 $('name').value = localStorage.getItem('pile-on:name') ?? '';
+setupAccount((me) => ($('name').value = me.name));
+refreshAccount().then((me) => {
+  if (me && !$('name').value) $('name').value = me.name;
+});
 $('code').value = invited?.slice(0, 5).toUpperCase() ?? '';
 updateGo();
 

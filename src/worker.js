@@ -1,6 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import * as game from './game.js';
 import { LEVELS, botDue, botName, botStep } from './bot.js';
+import { closeScore, leaveScore, openScore } from './score.js';
+
+export { Accounts } from './accounts.js';
 
 const TURN_MS = 20_000;
 const ROUND_MS = 5 * 60_000;
@@ -16,6 +19,35 @@ function newCode() {
   return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
 }
 
+const COOKIE = 'pile-on-session';
+const accounts = (env) => env.ACCOUNTS.getByName('all');
+const sessionToken = (request) => request.headers.get('Cookie')?.match(/(?:^|;\s*)pile-on-session=([0-9a-f]{64})(?:;|$)/)?.[1];
+const cookie = (value, maxAge) => `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+
+async function accountApi(request, env, action) {
+  const token = sessionToken(request);
+  const reply = (body, setCookie) =>
+    Response.json(body, { headers: { 'Cache-Control': 'no-store', ...(setCookie && { 'Set-Cookie': setCookie }) } });
+
+  if (action === 'me' && request.method === 'GET') return reply({ me: token ? await accounts(env).me(token) : null });
+  // Another site cannot send JSON here without the browser asking first.
+  if (request.method !== 'POST' || !request.headers.get('Content-Type')?.startsWith('application/json')) {
+    return new Response('Not allowed', { status: 405 });
+  }
+  if (action === 'signout') {
+    if (token) await accounts(env).signOut(token);
+    return reply({ me: null }, cookie('', 0));
+  }
+  if (action === 'me') return new Response('Not allowed', { status: 405 });
+  const body = await request.json().catch(() => null);
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+  const result = action === 'signup'
+    ? await accounts(env).signUp(body?.name, body?.password, ip)
+    : await accounts(env).signIn(body?.name, body?.password, ip);
+  if (result.error) return reply({ error: result.error });
+  return reply({ me: result.me }, cookie(result.token, result.maxAge));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -28,10 +60,19 @@ export default {
       return new Response('Could not create a room', { status: 503 });
     }
 
+    const account = url.pathname.match(/^\/api\/(me|signup|signin|signout)$/);
+    if (account) return accountApi(request, env, account[1]);
+
     const match = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{5})\/ws$/);
     if (match) {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
-      return env.ROOMS.getByName(match[1]).fetch(request);
+      // Always overwritten, so a player cannot claim to be someone else.
+      const headers = new Headers(request.headers);
+      const token = sessionToken(request);
+      const user = token ? await accounts(env).userId(token).catch(() => null) : null; // play on without a record
+      headers.set('X-User', user ?? '');
+      headers.delete('Cookie');
+      return env.ROOMS.getByName(match[1]).fetch(new Request(request, { headers }));
     }
     return new Response('Not found', { status: 404 });
   },
@@ -54,9 +95,10 @@ export class Room extends DurableObject {
     return true;
   }
 
-  async fetch() {
+  async fetch(request) {
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ user: request.headers.get('X-User') || null });
     if (!this.st) {
       server.send(JSON.stringify({ t: 'gone' }));
       server.close(4004, 'no such room');
@@ -97,7 +139,10 @@ export class Room extends DurableObject {
         if (game.hostId(st, online) !== id) error = 'Only the host can start.';
         else if (st.phase === 'play') error = 'The round has already started.';
         else error = game.start(st, st.players.filter((p) => p.bot || online.has(p.id)).map((p) => p.id));
-        if (!error) st.endsAt = Date.now() + ROUND_MS;
+        if (!error) {
+          st.endsAt = Date.now() + ROUND_MS;
+          openScore(st);
+        }
         break;
       }
       case 'play': error = game.play(st, id, msg.card, msg.color); break;
@@ -120,6 +165,7 @@ export class Room extends DurableObject {
         else if (st.players.some((p) => p.bot && p.id === msg.id)) game.removePlayer(st, msg.id);
         break;
       case 'leave':
+        this.save(leaveScore(st, id));
         game.removePlayer(st, id);
         ws.serializeAttachment(null);
         ws.close(1000, 'left');
@@ -157,6 +203,7 @@ export class Room extends DurableObject {
       }
       p = st.players[st.players.length - 1];
     }
+    p.user = ws.deserializeAttachment()?.user ?? null;
     ws.serializeAttachment({ id: p.id });
     ws.send(JSON.stringify({ t: 'welcome', token: p.token }));
     await this.commit();
@@ -197,11 +244,18 @@ export class Room extends DurableObject {
     await this.commit();
   }
 
+  // Add results to people's accounts. A failure must not hold up the game.
+  save(results) {
+    if (!results.length) return;
+    this.ctx.waitUntil(accounts(this.env).record(results).catch((err) => console.error('Could not save results', err)));
+  }
+
   // Update the clock, save, and send everyone their own view of the table.
   async commit(except) {
     const st = this.st;
     const now = Date.now();
     const online = this.connected(except);
+    this.save(closeScore(st));
     if (online.size) st.emptySince = null;
     else st.emptySince ??= now;
 
