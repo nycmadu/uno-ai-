@@ -5,12 +5,23 @@ const WINDOW_MS = 15 * 60_000;
 const PER_IP = 20; // sign-in and sign-up attempts per address, per window
 const PER_NAME = 30; // sign-in attempts per account, per window
 const ITERATIONS = 100_000; // the most Workers allows for PBKDF2
+const PAGE = 50; // accounts per page in the admin list
 const MODES = ['easy', 'medium', 'hard', 'friends'];
 
 const encoder = new TextEncoder();
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
 const sha256 = async (s) => hex(await crypto.subtle.digest('SHA-256', encoder.encode(s)));
+
+// Easy to read out loud: no letters or digits that look alike.
+function temporaryPassword() {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789'; // 31 characters
+  let out = '';
+  while (out.length < 12) for (const b of crypto.getRandomValues(new Uint8Array(24))) if (b < 248 && out.length < 12) out += chars[b % 31];
+  return out.match(/.{4}/g).join('-');
+}
+
+const badPassword = (p) => typeof p !== 'string' || p.length < 8 || p.length > 100;
 
 async function hashPassword(password, salt) {
   const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
@@ -34,6 +45,14 @@ export class Accounts extends DurableObject {
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT NOT NULL, expires INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS attempts (who TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL);
     `);
+    const have = new Set(this.sql.exec("SELECT name FROM pragma_table_info('users')").toArray().map((c) => c.name));
+    if (!have.has('seen')) this.sql.exec('ALTER TABLE users ADD COLUMN seen INTEGER');
+    if (!have.has('disabled')) this.sql.exec('ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0');
+    this.admins = new Set((env.ADMIN_USERS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean));
+  }
+
+  isAdmin(name) {
+    return this.admins.has(name.toLowerCase());
   }
 
   one(query, ...args) {
@@ -52,7 +71,7 @@ export class Accounts extends DurableObject {
 
   async signUp(name, password, ip) {
     if (typeof name !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(name)) return { error: 'Usernames are 3 to 16 letters, numbers or underscores.' };
-    if (typeof password !== 'string' || password.length < 8 || password.length > 100) return { error: 'Passwords need at least 8 characters.' };
+    if (badPassword(password)) return { error: 'Passwords need at least 8 characters.' };
     if (!this.allowed(`ip:${ip}`, PER_IP)) return { error: 'Too many tries. Wait 15 minutes.' };
     const salt = randomHex(16);
     const hash = await hashPassword(password, salt);
@@ -70,6 +89,10 @@ export class Accounts extends DurableObject {
     if (!user) return wrong;
     const hash = await hashPassword(password, user.salt);
     if (!crypto.subtle.timingSafeEqual(encoder.encode(hash), encoder.encode(user.hash))) return wrong;
+    // Looked up again: it may have changed while the password was being checked.
+    const now = this.one('SELECT hash, disabled FROM users WHERE id = ?', user.id);
+    if (now?.hash !== user.hash) return wrong;
+    if (now.disabled) return { error: 'This account has been turned off.' };
     return this.newSession(user.id);
   }
 
@@ -78,6 +101,7 @@ export class Accounts extends DurableObject {
     const hashed = await sha256(token);
     this.sql.exec('DELETE FROM sessions WHERE expires < ?', Date.now());
     this.sql.exec('INSERT INTO sessions VALUES (?, ?, ?)', hashed, id, Date.now() + SESSION_MS);
+    this.sql.exec('UPDATE users SET seen = ? WHERE id = ?', Date.now(), id);
     return { token, maxAge: SESSION_MS / 1000, me: this.profile(id) };
   }
 
@@ -91,7 +115,88 @@ export class Accounts extends DurableObject {
 
   async me(token) {
     const id = await this.userId(token);
-    return id && this.profile(id);
+    if (!id) return null;
+    this.sql.exec('UPDATE users SET seen = ? WHERE id = ?', Date.now(), id);
+    return this.profile(id);
+  }
+
+  async changePassword(token, current, password) {
+    const id = await this.userId(token);
+    if (!id) return { error: 'Sign in again first.' };
+    if (badPassword(password)) return { error: 'Passwords need at least 8 characters.' };
+    if (!this.allowed(`change:${id}`, PER_IP)) return { error: 'Too many tries. Wait 15 minutes.' };
+    const user = this.one('SELECT salt, hash FROM users WHERE id = ?', id);
+    if (typeof current !== 'string' || current.length > 100 || (await hashPassword(current, user.salt)) !== user.hash) {
+      return { error: 'Your current password is wrong.' };
+    }
+    const keep = await sha256(token);
+    if (!(await this.setPassword(id, password, user.hash))) return { error: 'Your password was just changed. Sign in again.' };
+    this.sql.exec('DELETE FROM sessions WHERE user = ? AND token <> ?', id, keep);
+    return { me: this.profile(id) };
+  }
+
+  // With `expected`, only replaces that exact old password.
+  async setPassword(id, password, expected = null) {
+    const salt = randomHex(16);
+    const hash = await hashPassword(password, salt);
+    return !!this.one('UPDATE users SET salt = ?1, hash = ?2 WHERE id = ?3 AND (?4 IS NULL OR hash = ?4) RETURNING id', salt, hash, id, expected);
+  }
+
+  // Everything the admin page does. Each call checks the caller is an admin.
+  async admin(token, { action, id, search, page } = {}) {
+    const caller = token && this.one('SELECT id, name FROM users WHERE id = ?', await this.userId(token));
+    if (!caller || !this.isAdmin(caller.name)) return { denied: true };
+    if (action === 'list') return this.adminList(search, page);
+
+    const user = typeof id === 'string' && this.one('SELECT id, name FROM users WHERE id = ?', id);
+    if (!user) return { error: 'That account no longer exists.' };
+    if (this.isAdmin(user.name) && action !== 'resetStats') return { error: 'Admin accounts can’t be changed here.' };
+    switch (action) {
+      case 'resetPassword': {
+        const password = temporaryPassword();
+        await this.setPassword(id, password);
+        this.sql.exec('DELETE FROM sessions WHERE user = ?', id);
+        this.sql.exec('DELETE FROM attempts WHERE who = ?', `name:${user.name.toLowerCase()}`);
+        return { password };
+      }
+      case 'signOut':
+        this.sql.exec('DELETE FROM sessions WHERE user = ?', id);
+        return {};
+      case 'disable':
+        this.sql.exec('UPDATE users SET disabled = 1 WHERE id = ?', id);
+        this.sql.exec('DELETE FROM sessions WHERE user = ?', id);
+        return {};
+      case 'enable':
+        this.sql.exec('UPDATE users SET disabled = 0 WHERE id = ?', id);
+        return {};
+      case 'resetStats':
+        this.sql.exec('DELETE FROM results WHERE user = ?', id);
+        this.sql.exec('UPDATE users SET streak = 0, best = 0 WHERE id = ?', id);
+        return {};
+      case 'delete':
+        for (const [table, key] of [['results', 'user'], ['sessions', 'user'], ['users', 'id']]) this.sql.exec(`DELETE FROM ${table} WHERE ${key} = ?`, id);
+        return {};
+      default: return { error: 'Unknown action.' };
+    }
+  }
+
+  adminList(search, page) {
+    const find = typeof search === 'string' ? search.trim().slice(0, 16) : '';
+    const offset = (Number.isInteger(page) && page > 0 ? page : 0) * PAGE;
+    const week = Date.now() - 7 * 24 * 60 * 60_000;
+    const users = this.sql.exec(`
+      SELECT id, name, created, seen, disabled, best,
+        (SELECT COALESCE(SUM(played), 0) FROM results WHERE user = users.id) AS played,
+        (SELECT COALESCE(SUM(won), 0) FROM results WHERE user = users.id) AS won,
+        (SELECT COUNT(*) FROM sessions WHERE user = users.id AND expires > ?) AS devices
+      FROM users WHERE instr(lower(name), lower(?)) > 0 ORDER BY created DESC, id LIMIT ? OFFSET ?`, Date.now(), find, PAGE + 1, offset).toArray();
+    return {
+      totals: this.one(`
+        SELECT COUNT(*) AS accounts, COALESCE(SUM(created > ?1), 0) AS fresh, COALESCE(SUM(seen > ?1), 0) AS active,
+          (SELECT COALESCE(SUM(played), 0) FROM results) AS played FROM users`, week),
+      more: users.length > PAGE,
+      users: users.slice(0, PAGE).map((u) => ({ ...u, disabled: !!u.disabled, admin: this.isAdmin(u.name) })),
+    };
   }
 
   profile(id) {
@@ -99,12 +204,13 @@ export class Accounts extends DurableObject {
     if (!user) return null;
     const modes = Object.fromEntries(MODES.map((m) => [m, { played: 0, won: 0 }]));
     for (const r of this.sql.exec('SELECT mode, played, won FROM results WHERE user = ?', id)) modes[r.mode] = { played: r.played, won: r.won };
-    return { ...user, modes };
+    return { ...user, modes, admin: this.isAdmin(user.name) };
   }
 
   async record(results) {
     this.ctx.storage.transactionSync(() => {
       for (const { user, mode, won } of results) {
+        if (!this.one('SELECT id FROM users WHERE id = ?', user)) continue; // deleted mid-round
         const w = won ? 1 : 0;
         this.sql.exec(
           'INSERT INTO results VALUES (?, ?, 1, ?) ON CONFLICT (user, mode) DO UPDATE SET played = played + 1, won = won + excluded.won', user, mode, w,

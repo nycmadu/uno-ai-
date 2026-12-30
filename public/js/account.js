@@ -21,6 +21,7 @@ function show(me) {
   const rows = Object.entries(MODES).map(([id, label]) => [label, me.modes[id]]);
   const total = rows.reduce((t, [, r]) => ({ played: t.played + r.played, won: t.won + r.won }), { played: 0, won: 0 });
   $('account-name').textContent = me.name;
+  $('admin-link').hidden = !me.admin;
   $('stat-won').textContent = total.won;
   $('stat-played').textContent = total.played;
   $('stat-rate').textContent = percent(total);
@@ -56,7 +57,7 @@ function setMode(create) {
   $('auth-error').textContent = '';
 }
 
-export function setupAccount(signedIn) {
+export function setupAccount(signedIn, toast) {
   onSignIn = signedIn;
   $('account-open').onclick = () => {
     setMode(false);
@@ -78,6 +79,26 @@ export function setupAccount(signedIn) {
       $('auth-error').textContent = err.message;
     }
     $('auth-go').disabled = false;
+  });
+  $('change-open').onclick = () => {
+    $('change-form').reset();
+    $('change-error').textContent = '';
+    $('change').showModal();
+  };
+  $('change-cancel').onclick = () => $('change').close();
+  $('change-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('change-go').disabled = true;
+    $('change-error').textContent = '';
+    try {
+      show(await api('password', { current: $('change-current').value, password: $('change-new').value }));
+      $('change-form').reset();
+      $('change').close();
+      toast('Password changed');
+    } catch (err) {
+      $('change-error').textContent = err.message;
+    }
+    $('change-go').disabled = false;
   });
   $('sign-out').onclick = async () => {
     try {

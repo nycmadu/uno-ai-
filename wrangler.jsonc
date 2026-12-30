@@ -20,5 +20,7 @@
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Accounts"] }
   ],
+  // Accounts that can open /admin, separated by commas.
+  "vars": { "ADMIN_USERS": "chris" },
   "observability": { "enabled": true }
 }

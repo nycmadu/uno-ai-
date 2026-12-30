@@ -376,7 +376,7 @@ setInterval(() => {
 // ---------- Start ----------
 
 $('name').value = localStorage.getItem('pile-on:name') ?? '';
-setupAccount((me) => ($('name').value = me.name));
+setupAccount((me) => ($('name').value = me.name), toast);
 refreshAccount().then((me) => {
   if (me && !$('name').value) $('name').value = me.name;
 });

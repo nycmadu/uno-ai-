@@ -40,6 +40,11 @@ async function accountApi(request, env, action) {
   }
   if (action === 'me') return new Response('Not allowed', { status: 405 });
   const body = await request.json().catch(() => null);
+  if (action === 'admin') {
+    const result = await accounts(env).admin(token, body ?? {});
+    return result.denied ? new Response('Not found', { status: 404 }) : reply(result);
+  }
+  if (action === 'password') return reply(token ? await accounts(env).changePassword(token, body?.current, body?.password) : { error: 'Sign in again first.' });
   const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
   const result = action === 'signup'
     ? await accounts(env).signUp(body?.name, body?.password, ip)
@@ -60,7 +65,7 @@ export default {
       return new Response('Could not create a room', { status: 503 });
     }
 
-    const account = url.pathname.match(/^\/api\/(me|signup|signin|signout)$/);
+    const account = url.pathname.match(/^\/api\/(me|signup|signin|signout|password|admin)$/);
     if (account) return accountApi(request, env, account[1]);
 
     const match = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{5})\/ws$/);

@@ -25,7 +25,9 @@ None of them can see other hands.
 
 Signing in is optional. An account is a username and password, and keeps wins, rounds played, win rate and best streak, split by AI level and games with friends. Leaving a round early counts as a loss.
 
-Passwords are stored salted and hashed. No email is collected, so a forgotten password cannot be reset.
+Passwords are stored salted and hashed. No email is collected, so a forgotten password can only be reset by an admin.
+
+Accounts named in `ADMIN_USERS` in `wrangler.jsonc` can open `/admin` to see every account, set a temporary password, sign someone out everywhere, turn an account off, clear a record or delete an account. Make sure a name is already registered before adding it there, since whoever holds that name becomes an admin.
 
 ## Put it online
 

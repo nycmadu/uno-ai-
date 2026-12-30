@@ -79,6 +79,10 @@
           <tbody id="stat-modes"></tbody>
         </table>
       </details>
+      <div class="account-links">
+        <button id="change-open" type="button">Change password</button>
+        <a id="admin-link" class="button" href="/admin" hidden>Admin</a>
+      </div>
     </div>
   </div>
 </main>
@@ -121,12 +125,26 @@
     <input id="auth-name" minlength="3" maxlength="16" pattern="[A-Za-z0-9_]+" title="Letters, numbers and underscores" autocomplete="username" autocapitalize="none" spellcheck="false" required>
     <label for="auth-password">Password</label>
     <input id="auth-password" type="password" minlength="8" maxlength="100" required>
-    <p id="auth-note" class="hint">At least 8 characters. There is no email on file, so a forgotten password can’t be reset.</p>
+    <p id="auth-note" class="hint">At least 8 characters. There is no email on file, so a forgotten password can’t be reset by email.</p>
     <p id="auth-error" class="error" role="alert"></p>
     <button id="auth-go" class="primary" type="submit"></button>
   </form>
   <button id="auth-switch" type="button"></button>
   <button id="auth-cancel" type="button">Back</button>
+</dialog>
+
+<dialog id="change" aria-labelledby="change-title">
+  <h2 id="change-title">Change password</h2>
+  <form id="change-form">
+    <label for="change-current">Current password</label>
+    <input id="change-current" type="password" maxlength="100" autocomplete="current-password" required>
+    <label for="change-new">New password</label>
+    <input id="change-new" type="password" minlength="8" maxlength="100" autocomplete="new-password" required>
+    <p class="hint">At least 8 characters. Your other devices will be signed out.</p>
+    <p id="change-error" class="error" role="alert"></p>
+    <button id="change-go" class="primary" type="submit">Save password</button>
+  </form>
+  <button id="change-cancel" type="button">Back</button>
 </dialog>
 
 <div id="toast" role="status"></div>
