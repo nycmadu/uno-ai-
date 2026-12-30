@@ -23,14 +23,27 @@ function table(...hands) {
 }
 const filler = () => [card(1, '1'), card(1, '1'), card(1, '1')];
 
-test('deck has 108 unique cards and a deal gives 5 each', () => {
+test('deck has 108 unique cards and every deal gives 7 each', () => {
   assert.equal(new Set(g.makeDeck().map((c) => c.id)).size, 108);
   const st = g.newRoom('TEST2');
   for (const id of ['a', 'b', 'c']) g.addPlayer(st, id, id, id);
   assert.equal(g.start(st, ['a', 'b', 'c']), undefined);
-  assert.deepEqual(st.players.map((p) => p.hand.length), [5, 5, 5]);
+  assert.deepEqual(st.players.map((p) => p.hand.length), [7, 7, 7]);
   assert.match(st.discard[0].v, /^\d$/);
-  assert.equal(st.deck.length, 108 - 15 - 1);
+  assert.equal(st.deck.length, 108 - 21 - 1);
+});
+
+test('every AI level deals 7 cards to everyone, first round and rematch', () => {
+  for (const level of ['easy', 'medium', 'hard']) {
+    const st = g.newRoom('TEST2');
+    g.addPlayer(st, 'me', 'me', 'Me');
+    g.addPlayer(st, 'ai', null, 'AI', level);
+    for (let round = 0; round < 2; round++) {
+      assert.equal(g.start(st, ['me', 'ai']), undefined);
+      assert.deepEqual(st.players.map((p) => p.hand.length), [7, 7], level);
+      st.phase = 'over';
+    }
+  }
 });
 
 test('+2 stacks on +4, +4 on +2, any suit, and the total carries', () => {

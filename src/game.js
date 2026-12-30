@@ -3,7 +3,7 @@
 // Things worth animating are appended to state.events.
 
 export const MAX_PLAYERS = 8;
-export const HAND_SIZE = 5;
+export const HAND_SIZE = 7;
 const CATCH_PENALTY = 2;
 
 // Card: { id, s: suit 0-3 or null for wilds, v: '0'..'9' | 'skip' | 'rev' | '+2' | 'wild' | '+4' }
