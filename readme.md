@@ -35,6 +35,10 @@ Passwords are stored salted and hashed. No email is collected, so a forgotten pa
 
 Accounts named in `ADMIN_USERS` in `wrangler.jsonc` can open `/admin` to see every account, set a temporary password, sign someone out everywhere, turn an account off, clear a record or delete an account, and to switch new sign-ups on or off. Make sure a name is already registered before adding it there, since whoever holds that name becomes an admin.
 
+### Forgot the admin password
+
+In the Cloudflare dashboard, open the `pile-on` Worker, then **Settings → Variables and Secrets**. Add a **Secret** named `ADMIN_RESET_PASSWORD` holding a new password of at least 12 characters, and deploy. Sign in to the game with it: it becomes the account's password and every other device is signed out. Each value works once. Delete the secret afterwards.
+
 ## Put it online
 
 ```sh

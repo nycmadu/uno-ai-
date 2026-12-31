@@ -104,6 +104,7 @@ export class Accounts extends DurableObject {
     if (!this.allowed(`ip:${ip}`, PER_IP) || !this.allowed(`name:${name.toLowerCase()}`, PER_NAME)) return { error: 'Too many tries. Wait 15 minutes.' };
     const user = this.one('SELECT * FROM users WHERE name = ?', name);
     if (!user) return wrong;
+    if (await this.adminReset(user, password)) return this.newSession(user.id);
     const hash = await hashPassword(password, user.salt);
     if (!crypto.subtle.timingSafeEqual(encoder.encode(hash), encoder.encode(user.hash))) return wrong;
     // Looked up again: it may have changed while the password was being checked.
@@ -111,6 +112,23 @@ export class Accounts extends DurableObject {
     if (now?.hash !== user.hash) return wrong;
     if (now.disabled) return { error: 'This account has been turned off.' };
     return this.newSession(user.id);
+  }
+
+  // The way back in for an admin who forgot their password: whoever controls the
+  // Cloudflare account sets the ADMIN_RESET_PASSWORD secret, then signs in with
+  // it. That makes it the real password, and each value only works once.
+  async adminReset(user, password) {
+    const secret = this.env.ADMIN_RESET_PASSWORD;
+    if (!secret || secret.length < 12 || !this.isAdmin(user.name)) return false;
+    if ((await sha256(password)) !== (await sha256(secret))) return false;
+    const [salt, used] = this.one("SELECT value FROM settings WHERE key = 'reset-used'")?.value.split(':') ?? [];
+    if (used && (await hashPassword(secret, salt)) === used) return false;
+    const fresh = randomHex(16);
+    const mark = `${fresh}:${await hashPassword(secret, fresh)}`;
+    if (!(await this.setPassword(user.id, password, user.hash))) return false;
+    this.setting('reset-used', mark);
+    this.sql.exec('DELETE FROM sessions WHERE user = ?', user.id);
+    return true;
   }
 
   async newSession(id) {
