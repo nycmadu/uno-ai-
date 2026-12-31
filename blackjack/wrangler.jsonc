@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gotham-blackjack",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "blackjack.chrisnyc.net", "custom_domain": true }],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "TABLES", "class_name": "Table" },
+      { "name": "BANK", "class_name": "Bank" }
+    ]
+  },
+  // SQLite-backed Durable Objects are the kind included in the free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Table", "Bank"] }],
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Gotham Room · Live blackjack</title>
+<meta name="description" content="Live blackjack tables with a 3D dealer. Play chips only.">
+<meta name="theme-color" content="#0b0605">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%237b1220'/><circle cx='16' cy='16' r='10' fill='none' stroke='%23e4be72' stroke-width='2' stroke-dasharray='4 3'/><path d='M16 9c3 4 6 5 6 9a3 3 0 0 1-5 2l1 3h-4l1-3a3 3 0 0 1-5-2c0-4 3-5 6-9z' fill='%23f6efe2'/></svg>">
+<link rel="preload" href="vendor/dm-serif-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="lobby">
+  <header>
+    <p class="mark">The Gotham Room</p>
+    <p id="purse" hidden></p>
+  </header>
+  <section class="intro">
+    <h1>Pull up a chair.</h1>
+    <p>Real tables, a live dealer, and whoever else is up tonight. It is all play chips, and the first 5,000 are on the house.</p>
+    <form id="who">
+      <label for="name">Your name at the table</label>
+      <input id="name" name="name" maxlength="16" autocomplete="nickname" required placeholder="Your name">
+    </form>
+    <p id="lobby-error" role="alert"></p>
+  </section>
+  <section id="tables" aria-label="Tables"></section>
+  <section class="foot">
+    <form id="private">
+      <h2>Play with friends</h2>
+      <p>Open a private table and send them the link, or enter a code.</p>
+      <div class="row">
+        <select id="stakes" aria-label="Table limits"></select>
+        <button type="button" id="open">Open a table</button>
+      </div>
+      <div class="row">
+        <input id="code" aria-label="Table code" maxlength="5" placeholder="Code" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <button>Join</button>
+      </div>
+    </form>
+    <div>
+      <h2>Chip leaders</h2>
+      <ol id="top"></ol>
+    </div>
+  </section>
+</main>
+
+<div id="game" hidden>
+  <canvas id="view" aria-label="Blackjack table"></canvas>
+  <div class="shade" aria-hidden="true"></div>
+  <div id="marks"></div>
+  <header class="bar">
+    <div><strong id="table-name"></strong><span id="limits"></span></div>
+    <nav>
+      <button id="share" class="icon" title="Copy the link to this table" aria-label="Copy the link to this table"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.700l-1.5 1.500M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.700l1.5-1.5"/></svg></button>
+      <button id="music" class="icon" title="Music" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button>
+      <button id="sound" class="icon" title="Sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M18.5 6.500a8 8 0 0 1 0 11"/></svg></button>
+      <button id="help" class="icon" title="House rules" aria-label="House rules"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.5 2.600c-1 .6-1.5 1.2-1.5 2.400M12 17.500v.1"/></svg></button>
+      <button id="leave">Leave</button>
+    </nav>
+  </header>
+  <p id="call" role="status" aria-live="polite"></p>
+  <div id="dock">
+    <div id="moves" hidden></div>
+    <div id="insure" hidden>
+      <p>The dealer shows an ace. Insure your hand for <b id="ins-cost"></b>?</p>
+      <button data-ins="1" class="go">Insure</button><button data-ins="0">No thanks</button>
+    </div>
+    <div id="betting" hidden>
+      <div id="rack" role="radiogroup" aria-label="Chip to bet"></div>
+      <div class="row">
+        <button id="clear">Clear</button>
+        <button id="again">Rebet</button>
+        <button id="deal" class="go">Deal</button>
+      </div>
+    </div>
+    <div id="status">
+      <div><span>Chips</span><b id="balance">0</b></div>
+      <div><span>Bet</span><b id="stake">0</b></div>
+      <i id="timer"><i></i></i>
+      <div class="extras">
+        <button id="tip" title="Tip the dealer 5">Tip</button>
+        <button id="book" aria-pressed="false" title="Show the basic strategy move">Hint</button>
+        <button id="wave" aria-haspopup="true" aria-expanded="false" aria-label="Send a reaction">☺</button>
+      </div>
+    </div>
+    <div id="emoji" hidden></div>
+  </div>
+  <div id="loading"><p>The Gotham Room</p><i><i id="load"></i></i><span>Finding your seat</span></div>
+</div>
+
+<dialog id="rules">
+  <h2>House rules</h2>
+  <ul>
+    <li>Six decks. The dealer stands on all 17s.</li>
+    <li>Blackjack pays 3 to 2. Insurance pays 2 to 1.</li>
+    <li>Double on any two cards, also after a split.</li>
+    <li>Split up to four hands. Split aces get one card each.</li>
+    <li>Surrender your first two cards for half your bet.</li>
+  </ul>
+  <h3>Perfect Pairs <small>your first two cards</small></h3>
+  <dl><dt>Same suit</dt><dd>25 to 1</dd><dt>Same colour</dt><dd>12 to 1</dd><dt>Mixed</dt><dd>6 to 1</dd></dl>
+  <h3>21+3 <small>your two cards and the dealer's first</small></h3>
+  <dl><dt>Suited trips</dt><dd>100 to 1</dd><dt>Straight flush</dt><dd>40 to 1</dd><dt>Three of a kind</dt><dd>30 to 1</dd><dt>Straight</dt><dd>10 to 1</dd><dt>Flush</dt><dd>5 to 1</dd></dl>
+  <p>Chips have no cash value and cannot be bought or cashed out. Players marked “house” are run by the computer. Run out and the house stakes you another 1,000.</p>
+  <form method="dialog"><button class="go">Back to the table</button></form>
+</dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
