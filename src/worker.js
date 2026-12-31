@@ -5,8 +5,6 @@ import { closeScore, leaveScore, openScore } from './score.js';
 
 export { Accounts } from './accounts.js';
 
-const TURN_MS = 20_000;
-const ROUND_MS = 5 * 60_000;
 const CATCH_GRACE_MS = 2_000; // head start for calling your own last card
 const AWAY_TURN_MS = 8_000; // turn length for someone who is disconnected
 const BOT_MS = 1_000; // thinking time, so people can follow what bots do
@@ -32,7 +30,8 @@ async function accountApi(request, env, action) {
     Response.json(body, { headers: { 'Cache-Control': 'no-store', ...(setCookie && { 'Set-Cookie': setCookie }) } });
 
   if (action === 'me' && request.method === 'GET') return reply({ me: token ? await accounts(env).me(token) : null });
-  if (action === 'leaderboard' && request.method === 'GET') return reply({ players: await accounts(env).leaderboard() });
+  if (action === 'leaderboard' && request.method === 'GET') return reply({ players: token ? await accounts(env).leaderboard(token) : null });
+  if (action === 'rules' && request.method === 'GET') return reply({ rules: await accounts(env).rules() });
   // Another site cannot send JSON here without the browser asking first.
   if (request.method !== 'POST' || !request.headers.get('Content-Type')?.startsWith('application/json')) {
     return new Response('Not allowed', { status: 405 });
@@ -41,7 +40,7 @@ async function accountApi(request, env, action) {
     if (token) await accounts(env).signOut(token);
     return reply({ me: null }, cookie('', 0));
   }
-  if (action === 'me' || action === 'leaderboard') return new Response('Not allowed', { status: 405 });
+  if (action === 'me' || action === 'leaderboard' || action === 'rules') return new Response('Not allowed', { status: 405 });
   const body = await request.json().catch(() => null);
   if (action === 'admin') {
     const result = await accounts(env).admin(token, body ?? {});
@@ -68,7 +67,7 @@ export default {
       return new Response('Could not create a room', { status: 503 });
     }
 
-    const account = url.pathname.match(/^\/api\/(me|signup|signin|signout|password|admin|leaderboard)$/);
+    const account = url.pathname.match(/^\/api\/(me|signup|signin|signout|password|admin|leaderboard|rules)$/);
     if (account) return accountApi(request, env, account[1]);
 
     const match = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{5})\/ws$/);
@@ -144,12 +143,19 @@ export class Room extends DurableObject {
     let error;
     switch (msg.t) {
       case 'start': {
+        // The latest rules from the admin page, or the ones already in use if
+        // they cannot be read. Everything after this line runs in one go.
+        const rules = await accounts(this.env).rules().catch(() => game.rulesOf(st));
+        if (this.st !== st || !st.players.some((p) => p.id === id)) return;
         const online = this.connected();
         if (game.hostId(st, online) !== id) error = 'Only the host can start.';
         else if (st.phase === 'play') error = 'The round has already started.';
-        else error = game.start(st, st.players.filter((p) => p.bot || online.has(p.id)).map((p) => p.id));
+        else {
+          st.rules = rules;
+          error = game.start(st, st.players.filter((p) => p.bot || online.has(p.id)).map((p) => p.id));
+        }
         if (!error) {
-          st.endsAt = Date.now() + ROUND_MS;
+          st.endsAt = rules.roundMinutes ? Date.now() + rules.roundMinutes * 60_000 : null;
           openScore(st);
         }
         break;
@@ -298,7 +304,7 @@ export class Room extends DurableObject {
       st.timedTurn = null;
     } else {
       const here = online.has(id) || !!st.players.find((p) => p.id === id).bot;
-      const limit = here ? TURN_MS : AWAY_TURN_MS;
+      const limit = here ? game.rulesOf(st).turnSeconds * 1000 : AWAY_TURN_MS;
       if (st.timedTurn !== st.turnNo) st.deadline = now + limit;
       else if (!here) st.deadline = Math.min(st.deadline, now + limit);
       st.timedTurn = st.turnNo;
@@ -313,7 +319,7 @@ export class Room extends DurableObject {
     if (st.exposed !== st.exposedSeen) st.exposedAt = now;
     st.exposedSeen = st.exposed;
     const clocks = {
-      turnMs: TURN_MS,
+      turnMs: game.rulesOf(st).turnSeconds * 1000,
       roundLeft: id && st.endsAt ? Math.max(0, st.endsAt - now) : null,
       catchIn: st.exposed ? Math.max(0, st.exposedAt + CATCH_GRACE_MS - now) : null,
     };

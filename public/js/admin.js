@@ -1,4 +1,6 @@
 // The admin page. The server checks every request; this only draws it.
+import { DEFAULTS, EFFECTS, NUMBERS, OPTIONS, cleanRules } from './rules.js';
+
 const $ = (id) => document.getElementById(id);
 let page = 0;
 let latest = 0;
@@ -82,6 +84,7 @@ async function load(message = '') {
     for (const [key, n] of Object.entries(data.totals)) $(`t-${key}`).textContent = n;
     $('people').replaceChildren(...(data.users.length ? data.users.map(person) : [el('p', 'No accounts match.', 'person')]));
     showSignUps(data.signUps);
+    if ($('portal').hidden) showRules(data.rules); // once, so a search never undoes unsaved choices
     $('prev').hidden = !page;
     $('next').hidden = !data.more;
     $('portal').hidden = false;
@@ -107,6 +110,53 @@ $('signups').onchange = async () => {
     $('message').textContent = err.message;
   }
   $('signups').disabled = false;
+};
+
+// ---------- Game rules ----------
+
+function picker(name, label, choices) {
+  const row = el('label', undefined, 'rule-row');
+  const select = el('select');
+  select.name = name;
+  // The position is used as the value, because some choices are not text.
+  choices.forEach(([, text], i) => select.append(new Option(text, i)));
+  row.append(el('span', label), select);
+  return row;
+}
+const effectChoices = Object.entries(EFFECTS).map(([id, [title]]) => [id, title]);
+$('rule-options').append(...Object.entries(OPTIONS).map(([key, o]) => picker(key, o.label, o.choices)));
+$('card-options').append(...NUMBERS.map((n) => picker(`card${n}`, `Every ${n}`, effectChoices)));
+
+const form = $('rules-form');
+const indexOf = (choices, value) => choices.findIndex(([v]) => v === value);
+const isNormal = (r) => JSON.stringify(cleanRules(r)) === JSON.stringify(cleanRules(DEFAULTS));
+
+function fillRules(r) {
+  for (const [key, o] of Object.entries(OPTIONS)) form.elements[key].value = indexOf(o.choices, r[key]);
+  for (const n of NUMBERS) form.elements[`card${n}`].value = indexOf(effectChoices, r.cards[n]);
+}
+
+function showRules(r) {
+  fillRules(r);
+  $('rules-state').textContent = isNormal(r) ? 'Normal' : 'Custom';
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const rules = { cards: {} };
+  for (const [key, o] of Object.entries(OPTIONS)) rules[key] = o.choices[form.elements[key].value][0];
+  for (const n of NUMBERS) rules.cards[n] = effectChoices[form.elements[`card${n}`].value][0];
+  try {
+    showRules((await api({ action: 'setRules', rules })).rules);
+    $('rules-message').textContent = 'Saved. New rounds use these rules.';
+  } catch (err) {
+    $('rules-message').textContent = err.message;
+  }
+});
+form.addEventListener('change', () => ($('rules-message').textContent = 'Not saved yet.'));
+$('rules-normal').onclick = () => {
+  fillRules(DEFAULTS);
+  $('rules-message').textContent = 'Not saved yet.';
 };
 
 let typing;

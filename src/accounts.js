@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { cleanRules } from '../public/js/rules.js';
 
 const SESSION_MS = 90 * 24 * 60 * 60_000;
 const WINDOW_MS = 15 * 60_000;
@@ -55,6 +56,15 @@ export class Accounts extends DurableObject {
   // New accounts are allowed unless an admin has switched them off.
   signUpsOpen() {
     return this.one("SELECT value FROM settings WHERE key = 'signups'")?.value !== 'off';
+  }
+
+  setting(key, value) {
+    this.sql.exec('INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
+  }
+
+  rules() {
+    const saved = this.one("SELECT value FROM settings WHERE key = 'rules'");
+    return cleanRules(saved && JSON.parse(saved.value));
   }
 
   isAdmin(name) {
@@ -150,13 +160,17 @@ export class Accounts extends DurableObject {
   }
 
   // Everything the admin page does. Each call checks the caller is an admin.
-  async admin(token, { action, id, search, page } = {}) {
+  async admin(token, { action, id, search, page, rules } = {}) {
     const caller = token && this.one('SELECT id, name FROM users WHERE id = ?', await this.userId(token));
     if (!caller || !this.isAdmin(caller.name)) return { denied: true };
     if (action === 'list') return this.adminList(search, page);
     if (action === 'openSignUps' || action === 'closeSignUps') {
-      this.sql.exec("INSERT INTO settings VALUES ('signups', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", action === 'openSignUps' ? 'on' : 'off');
+      this.setting('signups', action === 'openSignUps' ? 'on' : 'off');
       return { signUps: this.signUpsOpen() };
+    }
+    if (action === 'setRules') {
+      this.setting('rules', JSON.stringify(cleanRules(rules)));
+      return { rules: this.rules() };
     }
 
     const user = typeof id === 'string' && this.one('SELECT id, name FROM users WHERE id = ?', id);
@@ -203,6 +217,7 @@ export class Accounts extends DurableObject {
       FROM users WHERE instr(lower(name), lower(?)) > 0 ORDER BY created DESC, id LIMIT ? OFFSET ?`, Date.now(), find, PAGE + 1, offset).toArray();
     return {
       signUps: this.signUpsOpen(),
+      rules: this.rules(),
       totals: this.one(`
         SELECT COUNT(*) AS accounts, COALESCE(SUM(created > ?1), 0) AS fresh, COALESCE(SUM(seen > ?1), 0) AS active,
           (SELECT COALESCE(SUM(played), 0) FROM results) AS played FROM users`, week),
@@ -219,7 +234,9 @@ export class Accounts extends DurableObject {
     return { ...user, modes, admin: this.isAdmin(user.name) };
   }
 
-  leaderboard() {
+  // Usernames are only shown to other people with an account.
+  async leaderboard(token) {
+    if (!(await this.userId(token))) return null;
     return this.sql.exec(`
       SELECT name, SUM(won) AS won, SUM(played) AS played FROM results JOIN users ON users.id = results.user
       WHERE disabled = 0 GROUP BY users.id HAVING SUM(won) > 0 ORDER BY won DESC, played, name LIMIT 10`).toArray();

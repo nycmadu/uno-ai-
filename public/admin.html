@@ -23,6 +23,21 @@
       <span><b>New accounts</b><small id="signups-note"></small></span>
       <input id="signups" type="checkbox" role="switch">
     </label>
+    <details id="rules-box">
+      <summary>Game rules <small id="rules-state"></small></summary>
+      <form id="rules-form">
+        <div id="rule-options"></div>
+        <h2>Card rules</h2>
+        <p class="hint">Give any number card its own effect. It happens every time that card is played.</p>
+        <div id="card-options"></div>
+        <p class="hint">Changes start with the next round dealt, and “How to play” updates to match.</p>
+        <div class="pages">
+          <button class="primary" type="submit">Save rules</button>
+          <button id="rules-normal" type="button">Back to normal rules</button>
+        </div>
+        <p id="rules-message" role="status"></p>
+      </form>
+    </details>
     <input id="search" type="search" maxlength="16" placeholder="Search usernames" aria-label="Search usernames" autocapitalize="none" spellcheck="false">
     <div id="people"></div>
     <div class="pages"><button id="prev" type="button">Newer</button><button id="next" type="button">Older</button></div>

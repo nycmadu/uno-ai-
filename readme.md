@@ -11,6 +11,10 @@ An online card game for 2 to 8 players on a 3D table, with AI players when nobod
 - Turns last 20 seconds, then the game draws for you.
 - Rounds last 5 minutes at most. When time runs out, the fewest cards wins.
 
+These are the normal rules. An admin can change them for everyone on the `/admin` page: starting cards, stacking, drawing, jumping in, the penalty for being caught, both clocks, and an extra effect for any number card. **How to play** always shows the rules in force, and a change starts with the next round. The options live in `public/js/rules.js`.
+
+AI players follow custom rules, but never jump in out of turn.
+
 ## AI players
 
 | Level | How it plays |
@@ -25,7 +29,7 @@ None of them can see other hands.
 
 Signing in is optional. An account is a username and password, and keeps wins, rounds played, win rate and best streak, split by AI level and games with friends. Leaving a round early counts as a loss.
 
-The top 10 accounts by wins are shown to everyone under **Top players**.
+The top 10 accounts by wins are shown to signed-in players under **Top players**.
 
 Passwords are stored salted and hashed. No email is collected, so a forgotten password can only be reset by an admin.
 

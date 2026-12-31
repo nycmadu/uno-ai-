@@ -2,9 +2,10 @@
 // returns an error string if it was not allowed, or undefined if it worked.
 // Things worth animating are appended to state.events.
 
+import { DEFAULTS } from '../public/js/rules.js';
+
 export const MAX_PLAYERS = 8;
-export const HAND_SIZE = 7;
-const CATCH_PENALTY = 2;
+export const rulesOf = (st) => st.rules ?? DEFAULTS;
 
 // Card: { id, s: suit 0-3 or null for wilds, v: '0'..'9' | 'skip' | 'rev' | '+2' | 'wild' | '+4' }
 export function makeDeck() {
@@ -59,6 +60,7 @@ export function newRoom(code) {
     exposed: null, // player who forgot to call their last card
     winner: null,
     voids: {}, // player id -> suit they last had to draw on
+    rules: DEFAULTS, // see public/js/rules.js; fixed for the length of a round
     events: [],
   };
 }
@@ -80,7 +82,7 @@ export function start(st, ids) {
   st.deck = shuffle(makeDeck());
   for (const p of st.players) {
     p.called = false;
-    p.hand = st.order.includes(p.id) ? st.deck.splice(-HAND_SIZE) : [];
+    p.hand = st.order.includes(p.id) ? st.deck.splice(-rulesOf(st).handSize) : [];
   }
   // Always open on a number card so nobody is hit before they have played.
   const first = st.deck.findLastIndex((c) => /^\d$/.test(c.v));
@@ -92,10 +94,18 @@ export function start(st, ids) {
 }
 
 export function canPlay(st, card) {
-  // The house rule: any +2 or +4 stacks on any other +2 or +4.
-  if (st.pending > 0) return isDrawCard(card);
+  if (st.pending > 0) {
+    const { stacking } = rulesOf(st);
+    return isDrawCard(card) && (stacking === 'any' || (stacking === 'same' && card.v === top(st).v));
+  }
   if (st.drawn !== null && card.id !== st.drawn) return false;
   return card.s === null || card.s === st.color || card.v === top(st).v;
+}
+
+// Playing out of turn: only the very same card, and never onto a stack.
+export function canJumpIn(st, id, card) {
+  return rulesOf(st).jumpIn && st.phase === 'play' && currentId(st) !== id && st.order.includes(id)
+    && !st.pending && card.s !== null && card.s === top(st).s && card.v === top(st).v;
 }
 
 function take(st, p, n) {
@@ -130,15 +140,67 @@ function finish(st, id) {
   st.events.push({ t: 'win', by: id });
 }
 
-export function play(st, id, cardId, color) {
-  if (currentId(st) !== id) return 'It is not your turn.';
+// Hands changed owner: nobody can be caught for a card they were just given.
+function handsMoved(st) {
+  st.exposed = null;
+  st.voids = {};
+  for (const id of st.order) {
+    const p = find(st, id);
+    p.called = p.hand.length === 1;
+  }
+}
+
+// Extra effects an admin gave to number cards. Returns how far the turn moves.
+function cardEffect(st, id, effect) {
+  const n = st.order.length;
   const p = find(st, id);
+  const nextId = st.order[(st.turn + st.dir + n) % n];
+  const event = { t: 'effect', effect, by: id };
+  st.events.push(event);
+  if (effect === 'swap') {
+    // Ties go to whoever plays soonest.
+    let other = null;
+    for (let i = 1; i < n; i++) {
+      const q = find(st, st.order[(((st.turn + st.dir * i) % n) + n) % n]);
+      if (!other || q.hand.length < other.hand.length) other = q;
+    }
+    [p.hand, other.hand] = [other.hand, p.hand];
+    event.who = other.id;
+    handsMoved(st);
+  } else if (effect === 'pass') {
+    const hands = st.order.map((q) => find(st, q).hand);
+    st.order.forEach((q, i) => (find(st, q).hand = hands[(i - st.dir + n) % n]));
+    handsMoved(st);
+  } else if (effect === 'others') {
+    for (const q of st.order) if (q !== id) take(st, find(st, q), 1);
+  } else if (effect === 'next') {
+    event.who = nextId;
+    take(st, find(st, nextId), 1);
+  } else if (effect === 'skip') {
+    event.who = nextId;
+    return 2;
+  } else if (effect === 'reverse') {
+    st.dir *= -1;
+    return n === 2 ? 2 : 1;
+  } else if (effect === 'again') return 0;
+  return 1;
+}
+
+export function play(st, id, cardId, color) {
+  const p = find(st, id);
+  const jump = !!p && p.hand.some((c) => c.id === cardId && canJumpIn(st, id, c));
+  if (currentId(st) !== id && !jump) return 'It is not your turn.';
   const i = p.hand.findIndex((c) => c.id === cardId);
   if (i < 0) return 'You do not have that card.';
   const card = p.hand[i];
-  if (!canPlay(st, card)) return st.pending ? 'Stack a +2 or +4, or take the cards.' : 'That card does not match.';
+  if (!jump && !canPlay(st, card)) return st.pending ? 'You can’t stack that. Take the cards.' : 'That card does not match.';
   if (card.s === null && ![0, 1, 2, 3].includes(color)) return 'Pick a color for the wild card.';
 
+  if (jump) {
+    st.turn = st.order.indexOf(id);
+    st.drawn = null;
+    st.events.push({ t: 'jump', by: id });
+  }
   p.hand.splice(i, 1);
   st.discard.push(card);
   st.color = card.s === null ? color : card.s;
@@ -160,6 +222,8 @@ export function play(st, id, cardId, color) {
     const n = st.order.length;
     st.events.push({ t: 'skip', who: st.order[(st.turn + st.dir + n) % n] });
   }
+  const effect = rulesOf(st).cards[card.v];
+  if (effect && effect !== 'none') steps = cardEffect(st, id, effect);
   advance(st, steps);
 }
 
@@ -176,7 +240,8 @@ export function draw(st, id) {
     return advance(st);
   }
   st.voids[id] = st.color;
-  const n = take(st, p, 1);
+  let n = take(st, p, 1);
+  if (rulesOf(st).drawing === 'until') while (n && !canPlay(st, p.hand.at(-1)) && take(st, p, 1)) n++;
   st.events.push({ t: 'draw', by: id, n });
   const card = p.hand[p.hand.length - 1];
   if (n && canPlay(st, card)) st.drawn = card.id;
@@ -204,7 +269,7 @@ export function catchPlayer(st, id) {
   if (!st.exposed || st.exposed === id) return 'Too late, nobody to catch.';
   const who = st.exposed;
   st.exposed = null;
-  const n = take(st, find(st, who), CATCH_PENALTY);
+  const n = take(st, find(st, who), rulesOf(st).caught);
   st.events.push({ t: 'caught', who, by: id, n });
 }
 
@@ -282,7 +347,8 @@ export function viewFor(st, id, connected, remaining) {
     exposed: st.exposed,
     winner: st.winner,
     hand: me ? me.hand : [],
-    playable: mine ? me.hand.filter((c) => canPlay(st, c)).map((c) => c.id) : [],
+    playable: me ? me.hand.filter((c) => (mine ? canPlay(st, c) : canJumpIn(st, id, c))).map((c) => c.id) : [],
+    rules: rulesOf(st),
     drawn: mine ? st.drawn : null,
     canCall: canCall(st, id),
     remaining,

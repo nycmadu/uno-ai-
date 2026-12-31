@@ -2,7 +2,8 @@ import { Table } from './table.js';
 import { SUITS, cardName } from './cards.js';
 import { Connection, createRoom } from './net.js';
 import { refreshAccount, setupAccount } from './account.js';
-import { REACTIONS, burst, confetti, feltColor, setupMenu } from './extras.js';
+import { REACTIONS, burst, confetti, currentRules, feltColor, setupMenu, showRules } from './extras.js';
+import { EFFECTS } from './rules.js';
 import { sound, isMuted, toggleMute } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -208,7 +209,7 @@ function renderHud() {
   const mine = view.turn === view.you;
   const watching = !view.order.includes(view.you);
   let text;
-  if (mine && view.pending) text = view.playable.length ? `Stack a +2 or +4, or take ${view.pending}` : `Nothing to stack, take ${view.pending}`;
+  if (mine && view.pending) text = view.playable.length ? `Stack a card, or take ${view.pending}` : `Nothing to stack, take ${view.pending}`;
   else if (mine && view.drawn !== null) text = 'Play the card you drew?';
   else if (mine) text = 'Your turn';
   else text = `${nameOf(view.turn)}’s turn`;
@@ -294,6 +295,20 @@ function renderHandButtons() {
   if (focused) (box.querySelector(`[data-card="${focused}"]:enabled`) ?? box.querySelector(':enabled'))?.focus();
 }
 
+function effectText(e) {
+  const by = nameOf(e.by);
+  const who = e.who && (e.who === view.you ? 'you' : nameOf(e.who));
+  return {
+    swap: `${by} swapped hands with ${who}`,
+    pass: 'Everyone passed their hand along',
+    others: `${by} made everyone else draw`,
+    next: `${by} made ${who} draw`,
+    skip: `${by} skipped ${who}`,
+    reverse: 'Direction reversed',
+    again: `${by} ${e.by === view.you ? 'go' : 'goes'} again`,
+  }[e.effect] ?? EFFECTS[e.effect]?.[0] ?? '';
+}
+
 function announce(prev) {
   for (const e of view.events) {
     const you = (id) => id === view.you;
@@ -304,7 +319,9 @@ function announce(prev) {
     } else if (e.t === 'draw') {
       sound('draw', e.n);
       if (e.penalty) toast(`${nameOf(e.by)} took ${e.n} cards`);
-    } else if (e.t === 'skip') toast(you(e.who) ? 'You were skipped' : `${nameOf(e.who)} was skipped`);
+    } else if (e.t === 'jump') toast(`${nameOf(e.by)} jumped in!`);
+    else if (e.t === 'effect') toast(effectText(e));
+    else if (e.t === 'skip') toast(you(e.who) ? 'You were skipped' : `${nameOf(e.who)} was skipped`);
     else if (e.t === 'reverse' && view.order.length > 2) toast('Direction reversed');
     else if (e.t === 'call') {
       sound('alert');
@@ -325,9 +342,9 @@ let pendingWild = null;
 
 function chooseCard(id) {
   if (view?.phase !== 'play') return;
-  if (view.turn !== view.you) return toast(`It’s ${nameOf(view.turn)}’s turn`);
+  if (view.turn !== view.you && !view.playable.includes(id)) return toast(`It’s ${nameOf(view.turn)}’s turn`);
   if (!view.playable.includes(id)) {
-    if (view.pending) return toast('Only a +2 or +4 can go on that');
+    if (view.pending) return toast({ any: 'Only a +2 or +4 can go on that', same: 'Only the same draw card can go on that', off: 'No stacking: take the cards' }[view.rules.stacking]);
     return toast(view.drawn !== null ? 'Play the card you drew, or keep it' : 'That card doesn’t match');
   }
   if (view.hand.find((c) => c.id === id).s !== null) return conn.send({ t: 'play', card: id });
@@ -357,6 +374,8 @@ $('draw').onclick = drawCard;
 $('pass').onclick = () => conn.send({ t: 'pass' });
 $('call').onclick = () => conn.send({ t: 'call' });
 $('start').onclick = $('again').onclick = () => conn.send({ t: 'start' });
+$('rules-now').onclick = () => showRules(view.rules);
+$('lobby-rules').onclick = async () => showRules(await currentRules());
 $('copy').onclick = $('invite').onclick = copyInvite;
 $('leave').onclick = () => {
   if (view?.phase === 'play' && view.order.includes(view.you) && !confirm('Leave this round?')) return;

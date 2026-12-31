@@ -1,5 +1,6 @@
 // Menu extras, emoji reactions and the winner's confetti.
 import { SUITS, paintFace } from './cards.js';
+import { DEFAULTS, cleanRules, describeRules } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,15 +15,6 @@ const feltName = () => {
   return Object.hasOwn(FELTS, saved ?? '') ? saved : 'Green';
 };
 export const feltColor = () => FELTS[feltName()];
-
-const RULES = [
-  [{ s: 0, v: '7' }, 'Match the top card', 'Play a card with the same color, number or symbol. Can’t? Draw one.'],
-  [{ s: 3, v: 'skip' }, 'Skip', 'The next player misses their turn.'],
-  [{ s: 1, v: 'rev' }, 'Reverse', 'Play goes the other way. With two players it works like a skip.'],
-  [{ s: 2, v: '+2' }, 'Pile on!', 'Any +2 or +4 can go on another. Whoever can’t add to it takes them all.'],
-  [{ s: null, v: 'wild' }, 'Wild', 'Play it any time and pick the color.'],
-  [{ s: 0, v: '1' }, 'Last card!', 'Press the button when you have one card left, or get caught and draw 2.'],
-];
 
 function el(tag, text, className) {
   const e = document.createElement(tag);
@@ -75,6 +67,10 @@ async function showLeaders() {
     const res = await fetch('/api/leaderboard');
     if (!res.ok) throw new Error('failed');
     const { players } = await res.json();
+    if (!players) {
+      $('leaders-note').textContent = 'Sign in to see the top players.';
+      return;
+    }
     $('leaders-list').replaceChildren(...players.map((p, i) => {
       const li = el('li');
       li.append(el('b', i + 1), el('span', p.name), el('small', `${p.won} ${p.won === 1 ? 'win' : 'wins'} of ${p.played}`));
@@ -84,6 +80,31 @@ async function showLeaders() {
   } catch {
     $('leaders-note').textContent = 'Couldn’t load the list. Try again.';
   }
+}
+
+let known = DEFAULTS;
+export async function currentRules() {
+  try {
+    const res = await fetch('/api/rules');
+    if (res.ok) known = cleanRules((await res.json()).rules);
+  } catch {
+    // Offline: the last rules we heard about are the best guess.
+  }
+  return known;
+}
+
+export function showRules(rules) {
+  $('rules-list').replaceChildren(...describeRules(rules).map(({ card, title, text, custom }) => {
+    const row = el('div');
+    const picture = card ? paintFace(card) : el('span', '⏱️', 'clock-icon');
+    picture.setAttribute('aria-hidden', 'true');
+    const name = el('dt', title);
+    if (custom) name.append(el('small', 'House rule'));
+    row.append(picture, name, el('dd', text));
+    return row;
+  }));
+  if (!$('rules').open) $('rules').showModal();
+  $('rules').scrollTop = 0;
 }
 
 // Needs the card font to be loaded, because it paints real cards.
@@ -96,14 +117,7 @@ export function setupMenu(setFelt, react) {
     return c;
   }));
 
-  $('rules-list').replaceChildren(...RULES.map(([card, title, text]) => {
-    const row = el('div');
-    const picture = paintFace(card);
-    picture.setAttribute('aria-hidden', 'true');
-    row.append(picture, el('dt', title), el('dd', text));
-    return row;
-  }));
-  $('rules-open').onclick = () => $('rules').showModal();
+  $('rules-open').onclick = async () => showRules(await currentRules());
   $('leaders-open').onclick = showLeaders;
 
   const felts = Object.entries(FELTS).map(([name, color]) => {

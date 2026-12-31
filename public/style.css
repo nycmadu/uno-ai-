@@ -133,6 +133,23 @@ dialog h3 { margin: 18px 0 8px; font: 650 .92rem/1.3 Figtree, system-ui, sans-se
 #rules-list canvas { width: 44px; height: 66px; border-radius: 4px; grid-row: span 2; }
 #rules-list dt { font-weight: 750; align-self: end; }
 #rules-list dd { margin: 0; color: var(--muted); font-size: .92rem; align-self: start; }
+#rules-list dt small { margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: var(--brass); color: #2a1806; font-size: .74rem; font-weight: 750; white-space: nowrap; }
+#rules-list .clock-icon { grid-row: span 2; font-size: 1.9rem; text-align: center; }
+#rules-now { width: 46px; height: 46px; padding: 0; border-radius: 99px; font-size: 1.2rem; font-weight: 800; }
+#lobby-rules { margin-top: 14px; }
+
+#rules-box { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+#rules-box summary { color: var(--ink); font-size: 1rem; font-weight: 750; }
+#rules-box summary small { margin-left: 6px; color: var(--brass); font-size: .85rem; }
+#rules-box h2 { font: 750 1rem/1.3 Figtree, system-ui, sans-serif; margin: 20px 0 2px; }
+#rules-box .hint { margin: 4px 0 10px; }
+#rules-message { margin-top: 10px; }
+#rules-message:empty { display: none; }
+.rule-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.rule-row span { flex: 1; }
+.rule-row select { flex: none; width: 52%; max-width: 260px; min-height: 44px; padding: 0 10px; font: inherit; color: var(--ink); background: #20160f; border: 1px solid var(--line); border-radius: 10px; }
+#card-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 28px; }
+
 #leaders-list { list-style: none; padding: 0; margin: 14px 0 0; text-align: left; }
 #leaders-list li b { width: 26px; flex: none; color: var(--brass); }
 #leaders-list li span { flex: 1; }
